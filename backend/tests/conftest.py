@@ -41,6 +41,10 @@ OWNER_URL = _with_db(ADMIN_URL, TEST_DB)
 APP_URL = OWNER_URL.replace(OWNER_URL.split("//", 1)[1].split("@", 1)[0], f"aforo_app:{APP_PASSWORD}", 1)
 
 # Monday 2 March 2026, 12:00 UTC (07:00 in Bogotá).
+# Placeholder secrets for the test app only: deliberately low-entropy, never used outside tests.
+TEST_JWT_SECRET = "t" * 48
+TEST_JOBS_SECRET = "j" * 32
+
 T0 = datetime(2026, 3, 2, 12, 0, tzinfo=UTC)
 
 TABLES = (
@@ -108,8 +112,8 @@ def settings() -> Settings:
         env="test",
         database_url=APP_URL,
         migrations_database_url=OWNER_URL,
-        jwt_secret="test-jwt-secret-0123456789-0123456789-0123456789",
-        jobs_secret="test-jobs-secret-0123456789",
+        jwt_secret=TEST_JWT_SECRET,
+        jobs_secret=TEST_JOBS_SECRET,
         demo_mode=True,
         cookie_secure=False,
         smtp_host=None,
