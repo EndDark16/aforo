@@ -11,10 +11,10 @@ import httpx
 from app.core.clock import FrozenClock
 from app.core.db import Database
 from tests import helpers
-from tests.conftest import T0
+from tests.conftest import T0, TEST_JOBS_SECRET
 from tests.helpers import Actor, Studio
 
-JOBS = {"X-Jobs-Secret": "test-jobs-secret-0123456789"}
+JOBS = {"X-Jobs-Secret": TEST_JOBS_SECRET}
 
 
 def key() -> dict[str, str]:

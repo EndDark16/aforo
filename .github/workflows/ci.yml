@@ -57,7 +57,7 @@ jobs:
       - name: Domain coverage >= 95%
         run: uv run python scripts/check_domain_coverage.py coverage.json 95
 
-  concurrency:
+  races:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -86,7 +86,7 @@ jobs:
 
   ci:
     if: always()
-    needs: [backend, concurrency]
+    needs: [backend, races]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed

@@ -14,7 +14,7 @@ from app.modules.demo import service as demo
 from app.modules.demo.domain import DEMO_SLUG
 from scripts.admin import verify_ledger
 from tests import helpers
-from tests.conftest import T0
+from tests.conftest import T0, TEST_JOBS_SECRET
 
 
 async def test_reports_reflect_activity(client: httpx.AsyncClient, db: Database, clock: FrozenClock) -> None:
@@ -118,7 +118,7 @@ async def test_demo_login_roles_and_reset(client: httpx.AsyncClient, db: Databas
     me = await client.post("/v1/demo/login", json={"role": "client"})
     headers = {"Authorization": f"Bearer {me.json()['access_token']}"}
     assert (await client.get("/v1/bookings/me", headers=headers)).json()["upcoming"]
-    result = await client.post("/internal/jobs/reset-demo", headers={"X-Jobs-Secret": "test-jobs-secret-0123456789"})
+    result = await client.post("/internal/jobs/reset-demo", headers={"X-Jobs-Secret": TEST_JOBS_SECRET})
     assert result.status_code == 200 and result.json()["status"] == "succeeded"
     # The old token's user no longer exists after the reset.
     assert (await client.get("/v1/bookings/me", headers=headers)).status_code in (401, 404)
