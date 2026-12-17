@@ -1,0 +1,21 @@
+name: demo-reset
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reset the public demo studio
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS -X POST \
+            -H "X-Jobs-Secret: $JOBS_SECRET" "$API_BASE_URL/internal/jobs/reset-demo"

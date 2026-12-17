@@ -1,0 +1,20 @@
+name: User story
+description: A user story with acceptance criteria
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      placeholder: As a <role>, I want <capability>, so that <benefit>.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        Given ...
+        When ...
+        Then ...
+    validations:
+      required: true

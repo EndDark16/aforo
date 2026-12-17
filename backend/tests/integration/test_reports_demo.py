@@ -1,0 +1,144 @@
+"""Reports, audit and the demo tenant."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import httpx
+import pytest
+
+from app.core.clock import FrozenClock
+from app.core.db import Database
+from app.modules.demo import service as demo
+from app.modules.demo.domain import DEMO_SLUG
+from scripts.admin import verify_ledger
+from tests import helpers
+from tests.conftest import T0
+
+
+async def test_reports_reflect_activity(client: httpx.AsyncClient, db: Database, clock: FrozenClock) -> None:
+    studio = await helpers.ready_studio(client, capacity=4)
+    people = [await helpers.register_client(client, studio) for _ in range(3)]
+    for p in people:
+        await helpers.sell(client, studio, p)
+    sid = await helpers.session(db, studio, T0 + timedelta(hours=2), capacity=4)
+    bookings = [(await helpers.book(client, p, sid)).json() for p in people]
+    clock.advance(hours=2, minutes=5)  # the class has started, so it counts as past occupancy
+    await helpers.relogin(client, studio, studio.owner)
+    await client.post(
+        f"/v1/sessions/{sid}/attendance",
+        headers=studio.owner.headers,
+        json={bookings[0]["id"]: "no_show", bookings[1]["id"]: "attended"},
+    )
+    headers = studio.owner.headers
+
+    summary = (await client.get("/v1/reports/summary", headers=headers)).json()
+    assert summary["clients_total"] == 3 and summary["clients_with_credits"] == 3
+    assert summary["sales_month"] == 3 and summary["revenue_month_cop"] == 3 * 140_000
+    assert summary["no_shows_30d"] == 1 and summary["sessions_today"] == 1
+
+    revenue = (await client.get("/v1/reports/revenue", headers=headers)).json()
+    assert len(revenue["months"]) == 12 and revenue["months"][-1]["amount_cop"] == 420_000
+    assert revenue["current_month_by_package"][0]["sales"] == 3
+
+    occupancy = (await client.get("/v1/reports/occupancy", headers=headers)).json()
+    assert occupancy["cells"] and occupancy["cells"][0]["occupancy"] == 0.75
+
+    no_shows = (await client.get("/v1/reports/no-shows", headers=headers)).json()
+    assert no_shows["by_client"][0]["client_id"] == str(people[0].user_id)
+    assert no_shows["by_class"][0]["no_shows"] == 1
+
+    expiring = (await client.get("/v1/reports/expiring-credits", headers=headers)).json()
+    assert expiring == []
+    clock.advance(days=26)
+    await helpers.relogin(client, studio, studio.owner)
+    expiring = (await client.get("/v1/reports/expiring-credits", headers=studio.owner.headers)).json()
+    assert len(expiring) == 3
+
+    coach, _temp = await helpers.create_coach(client, studio)
+    assert (await client.get("/v1/reports/summary", headers=coach.headers)).status_code == 403
+
+
+async def test_audit_log_lists_sensitive_actions_with_paging(client: httpx.AsyncClient) -> None:
+    studio = await helpers.ready_studio(client)
+    person = await helpers.register_client(client, studio)
+    await helpers.sell(client, studio, person)
+    for hours in (1, 2, 3):
+        await client.patch(
+            "/v1/studio", headers=studio.owner.headers, json={"policies": {"cancel_cutoff_hours": hours}}
+        )
+    first = (await client.get("/v1/audit", headers=studio.owner.headers, params={"limit": 2})).json()
+    assert len(first["items"]) == 2 and first["next_cursor"]
+    rest = (
+        await client.get(
+            "/v1/audit", headers=studio.owner.headers, params={"limit": 100, "cursor": first["next_cursor"]}
+        )
+    ).json()
+    actions = [e["action"] for e in first["items"] + rest["items"]]
+    assert actions[:3] == ["studio.updated"] * 3
+    assert "purchase.created" in actions
+    assert first["items"][0]["after"]["policies"]["cancel_cutoff_hours"] == 3
+    assert (await client.get("/v1/audit", headers=person.headers)).status_code == 403
+
+
+@pytest.fixture
+async def demo_seeded(db: Database, settings: Any) -> None:
+    await demo.seed(db, now=T0, secret=settings.jwt_secret)
+
+
+async def test_demo_seed_is_consistent_and_idempotent(db: Database, settings: Any, demo_seeded: None) -> None:
+    assert await verify_ledger(db) == []
+    first = await demo.seed(db, now=T0, secret=settings.jwt_secret)
+    async with db.tenant(first) as uow:
+        counts = await uow.one(
+            "SELECT (SELECT count(*) FROM studio_members WHERE role = 'client') AS clients, "
+            "(SELECT count(*) FROM studio_members WHERE role = 'coach') AS coaches, "
+            "(SELECT count(*) FROM packages) AS packages, "
+            "(SELECT count(*) FROM class_types) AS types, "
+            "(SELECT count(*) FROM class_sessions WHERE starts_at > :now AND booked_count = capacity) AS full, "
+            "(SELECT count(*) FROM waitlist_entries WHERE status = 'offered') AS offers, "
+            "(SELECT count(*) FROM bookings WHERE status = 'no_show') AS no_shows, "
+            "(SELECT count(*) FROM outbox_events WHERE processed_at IS NULL) AS pending, "
+            "(SELECT count(*) FROM outbox_events WHERE processed_at IS NOT NULL) AS settled",
+            {"now": T0},
+        )
+    assert (counts.clients, counts.coaches, counts.packages, counts.types) == (24, 2, 3, 4)
+    assert counts.full >= 1 and counts.offers == 1 and counts.no_shows > 0
+    # Months of history are settled without e-mails; only today's activity reaches the demo inbox.
+    assert counts.settled > 5 * counts.pending > 0
+
+
+async def test_demo_login_roles_and_reset(client: httpx.AsyncClient, db: Database, demo_seeded: None, app: Any) -> None:
+    for role in ("client", "coach", "owner"):
+        response = await client.post("/v1/demo/login", json={"role": role})
+        assert response.status_code == 200, response.text
+        assert response.json()["role"] == role
+        assert response.json()["studio"]["slug"] == DEMO_SLUG
+    me = await client.post("/v1/demo/login", json={"role": "client"})
+    headers = {"Authorization": f"Bearer {me.json()['access_token']}"}
+    assert (await client.get("/v1/bookings/me", headers=headers)).json()["upcoming"]
+    result = await client.post("/internal/jobs/reset-demo", headers={"X-Jobs-Secret": "test-jobs-secret-0123456789"})
+    assert result.status_code == 200 and result.json()["status"] == "succeeded"
+    # The old token's user no longer exists after the reset.
+    assert (await client.get("/v1/bookings/me", headers=headers)).status_code in (401, 404)
+    assert await verify_ledger(db) == []
+
+
+async def test_demo_login_disabled_outside_demo_mode(client: httpx.AsyncClient, app: Any) -> None:
+    app.state.settings.demo_mode = False
+    try:
+        response = await client.post("/v1/demo/login", json={"role": "client"})
+    finally:
+        app.state.settings.demo_mode = True
+    assert response.status_code == 404
+
+
+async def test_demo_purge_never_touches_other_studios(
+    client: httpx.AsyncClient, db: Database, demo_seeded: None
+) -> None:
+    studio = await helpers.ready_studio(client)
+    person = await helpers.register_client(client, studio)
+    await helpers.sell(client, studio, person)
+    await demo.reset(db, clock=FrozenClock(T0), secret="x" * 40)
+    assert (await client.get("/v1/me/credits", headers=person.headers)).json()["available"] == 8

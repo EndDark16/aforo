@@ -1,0 +1,55 @@
+name: e2e
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgresql://aforo_app:aforo_app_ci@localhost:5432/aforo
+      MIGRATIONS_DATABASE_URL: postgresql://aforo_owner:aforo_owner@localhost:5432/aforo
+      APP_DB_PASSWORD: aforo_app_ci
+      JWT_SECRET: ci-only-jwt-secret-0123456789-0123456789-abcdef
+      JOBS_SECRET: ci-only-jobs-secret-0123456789
+      DEMO_MODE: "true"
+      COOKIE_SECURE: "false"
+      PORT: "8000"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - run: psql "postgresql://postgres:postgres@localhost:5432/postgres" -f ../infra/postgres/init.sql
+      - name: Start API (migrations + app role + uvicorn)
+        run: |
+          uv run python -m scripts.start > ../api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8000/ready && break; sleep 1; done
+      - run: uv run python -m scripts.seed_demo
+      - run: uv run python -m scripts.smoke http://localhost:8000
+      - run: uv run python -m scripts.admin verify-ledger
+      - if: failure()
+        run: cat ../api.log
