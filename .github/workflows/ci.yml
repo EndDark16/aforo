@@ -47,7 +47,7 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - run: uv python install 3.12
       - run: uv sync --frozen
-      - name: Bootstrap database roles (mirror Neon: owner is not a superuser)
+      - name: "Bootstrap database roles (mirror Neon: owner is not a superuser)"
         run: psql "postgresql://postgres:postgres@localhost:5432/postgres" -f ../infra/postgres/init.sql
       - run: uv run ruff check .
       - run: uv run ruff format --check .
