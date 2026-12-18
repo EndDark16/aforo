@@ -10,7 +10,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Absolute URLs for link previews (Open Graph image in app/opengraph-image.png).
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    siteName: "Aforo",
+  },
   title: {
     default: "Aforo — reservas para estudios boutique",
     template: "%s · Aforo",

@@ -57,7 +57,7 @@ ignore = ["S101", "S608", "RUF001", "RUF002", "RUF003"]
 strict = true
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
-files = ["app", "scripts", "tests"]
+files = ["app", "scripts", "tests", "load"]
 
 [[tool.mypy.overrides]]
 module = ["asyncpg.*", "locust.*"]

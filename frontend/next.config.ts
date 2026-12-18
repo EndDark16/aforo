@@ -7,7 +7,7 @@ const apiUrl = (process.env.API_URL ?? "http://localhost:8000").replace(
 const isDev = process.env.NODE_ENV !== "production";
 
 // Next.js inlines its bootstrap scripts, so script-src needs 'unsafe-inline' unless every page is
-// rendered dynamically with a nonce. Everything else is locked to this origin (see docs/adr/0009).
+// rendered dynamically with a nonce. Everything else is locked to this origin (see docs/adr/0007).
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,

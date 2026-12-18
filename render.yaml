@@ -1,0 +1,46 @@
+# Render Blueprint: the API as a Docker web service on the free plan.
+# Secrets are declared with `sync: false`, so Render asks for them when the Blueprint is created
+# and they never live in this file.
+services:
+  - type: web
+    name: aforo-api
+    runtime: docker
+    plan: free
+    # Same AWS region as the Neon project (us-east-1).
+    region: virginia
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /ready
+    autoDeploy: true
+    branch: main
+    envVars:
+      - key: ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      # Behind Render's proxy and the web app's rewrite: the client IP is in X-Forwarded-For.
+      - key: TRUST_PROXY
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      # Connection as aforo_app (no BYPASSRLS), direct endpoint, ?sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      # Owner connection, used only by the start script to run migrations.
+      - key: MIGRATIONS_DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JOBS_SECRET
+        sync: false
+      # The Vercel URL, e.g. https://aforo.vercel.app (CORS allow-list).
+      - key: FRONTEND_ORIGIN
+        sync: false
+      # Optional: leave empty to keep emails in the in-app inbox only.
+      - key: SENTRY_DSN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
