@@ -3,15 +3,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
 import { Field } from "@/components/auth/fields";
+import { StudioPicker } from "@/components/auth/studio-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
+import {
+  type KnownStudio,
+  lastStudio,
+  rememberStudio,
+} from "@/lib/last-studio";
 import { loginSchema } from "@/lib/schemas";
 import type { AuthSession, Role } from "@/lib/types";
 
@@ -21,10 +27,28 @@ export function LoginForm({ slug }: { slug?: string }) {
   const { signIn } = useAuth();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [studio, setStudio] = useState<KnownStudio | null>(null);
   const form = useForm<Values>({
     resolver: zodResolver(loginSchema),
     defaultValues: { studio_slug: slug ?? "", email: "", password: "" },
   });
+
+  // Offer the studio this browser signed in to last time (read after mount: it lives in storage).
+  useEffect(() => {
+    if (slug) return;
+    const known = lastStudio();
+    if (known) {
+      setStudio(known);
+      form.setValue("studio_slug", known.slug);
+    }
+  }, [slug, form]);
+
+  const pick = (next: KnownStudio | null) => {
+    setStudio(next);
+    form.setValue("studio_slug", next?.slug ?? "", {
+      shouldValidate: form.formState.isSubmitted,
+    });
+  };
 
   const onSubmit = form.handleSubmit(async (values) => {
     setError(null);
@@ -35,6 +59,7 @@ export function LoginForm({ slug }: { slug?: string }) {
         auth: false,
       });
       await signIn(session);
+      rememberStudio({ slug: session.studio.slug, name: session.studio.name });
       router.replace(
         homeFor(session.role as Role, session.must_change_password),
       );
@@ -50,16 +75,14 @@ export function LoginForm({ slug }: { slug?: string }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {slug ? (
-        <input type="hidden" {...form.register("studio_slug")} />
-      ) : (
-        <Field
-          id="studio_slug"
-          label="Estudio"
-          placeholder="pulso-demo"
-          hint="El identificador que aparece en el enlace de tu estudio."
-          error={form.formState.errors.studio_slug}
-          registration={form.register("studio_slug")}
+      <input type="hidden" {...form.register("studio_slug")} />
+      {slug ? null : (
+        <StudioPicker
+          value={studio}
+          onChange={pick}
+          error={
+            form.formState.errors.studio_slug ? "Elige tu estudio." : undefined
+          }
         />
       )}
       <Field
@@ -85,6 +108,9 @@ export function LoginForm({ slug }: { slug?: string }) {
       >
         {form.formState.isSubmitting ? "Ingresando…" : "Ingresar"}
       </Button>
+      <p className="text-center text-sm text-muted-foreground">
+        ¿Olvidaste tu contraseña? Pídele al estudio que la restablezca.
+      </p>
       {slug ? (
         <p className="text-center text-sm text-muted-foreground">
           ¿Primera vez?{" "}

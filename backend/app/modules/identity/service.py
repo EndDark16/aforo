@@ -43,6 +43,7 @@ from app.modules.identity.schemas import (
     CoachPatch,
     LoginIn,
     MeOut,
+    PasswordResetOut,
     RegisterClientIn,
     RegisterStudioIn,
     StudioBrief,
@@ -508,3 +509,29 @@ async def set_password(uow: UnitOfWork, user_id: uuid.UUID, password: str) -> No
     await repository.update_user(
         uow, user_id, {"password_hash": hash_password(password), "must_change_password": False}
     )
+
+
+async def reset_password(db: Database, principal: Principal, user_id: uuid.UUID, *, clock: Clock) -> PasswordResetOut:
+    """The owner gives a client or coach a temporary password (they forgot theirs)."""
+    temporary = generate_temporary_password()
+    async with db.tenant(principal.studio_id) as uow:
+        member = await studios.get_membership(uow, user_id)
+        if member is None or member.role not in ("client", "coach"):
+            raise not_found("Member")
+        if member.is_demo:
+            raise AppError("CONFLICT", "Demo passwords cannot be reset")
+        if await studios.user_studio_count(uow, user_id) > 1:
+            # The same account signs in to another studio: resetting it here would lock them out there.
+            raise AppError("CONFLICT", "This person also uses this account in another studio")
+        await repository.update_user(
+            uow, user_id, {"password_hash": hash_password(temporary), "must_change_password": True}
+        )
+        await repository.revoke_user_tokens(uow, user_id, clock.now())
+        await audit.record(
+            uow,
+            actor_id=principal.user_id,
+            action="member.password_reset",
+            entity="member",
+            entity_id=user_id,
+        )
+    return PasswordResetOut(temporary_password=temporary)

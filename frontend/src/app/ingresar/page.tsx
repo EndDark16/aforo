@@ -12,15 +12,33 @@ export default function LoginPage() {
       title="Ingresar"
       description="Entra a tu estudio con tu correo y contraseña."
       footer={
-        <>
-          ¿Tienes un estudio?{" "}
-          <Link
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            href="/registro"
-          >
-            Regístralo gratis
-          </Link>
-        </>
+        <div className="space-y-2">
+          <p>¿Eres cliente? Entra desde el enlace que te dio tu estudio.</p>
+          <p>
+            ¿Tienes un estudio?{" "}
+            <Link
+              className="font-medium text-primary underline-offset-4 hover:underline"
+              href="/registro"
+            >
+              Regístralo gratis
+            </Link>
+          </p>
+          <p>
+            <Link
+              className="font-medium text-primary underline-offset-4 hover:underline"
+              href="/"
+            >
+              Volver al inicio
+            </Link>{" "}
+            ·{" "}
+            <Link
+              className="font-medium text-primary underline-offset-4 hover:underline"
+              href="/#demo"
+            >
+              Probar la demo
+            </Link>
+          </p>
+        </div>
       }
     >
       <LoginForm />

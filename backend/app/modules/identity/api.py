@@ -25,6 +25,7 @@ from app.modules.identity.schemas import (
     CoachPatch,
     LoginIn,
     MeOut,
+    PasswordResetOut,
     RegisterClientIn,
     RegisterStudioIn,
 )
@@ -251,3 +252,15 @@ async def get_client(db: DbDep, clock: ClockDep, principal: StaffDep, client_id:
                 uow, client_id, no_show_window_start(now, ctx.policies)
             ),
         )
+
+
+@router.post(
+    "/v1/members/{user_id}/reset-password",
+    response_model=PasswordResetOut,
+    responses=errors("NOT_FOUND", "FORBIDDEN", "CONFLICT"),
+    summary="Give a client or coach a temporary password (owner only)",
+)
+async def reset_member_password(
+    db: DbDep, principal: OwnerDep, clock: ClockDep, user_id: uuid.UUID
+) -> PasswordResetOut:
+    return await service.reset_password(db, principal, user_id, clock=clock)

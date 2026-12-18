@@ -101,3 +101,7 @@ class CoachPatch(_Strict):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
     active: bool | None = None
+
+
+class PasswordResetOut(BaseModel):
+    temporary_password: str = Field(description="Shown only once; the person must change it on sign-in")

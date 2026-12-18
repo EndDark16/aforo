@@ -49,3 +49,10 @@ class MemberOut(BaseModel):
     blocked_until: datetime | None
     is_demo: bool
     created_at: datetime
+
+
+class PublicStudioOut(BaseModel):
+    """What anyone may know about a studio: the name shown on its page and its link."""
+
+    name: str
+    slug: str

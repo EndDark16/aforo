@@ -14,7 +14,7 @@ from app.core.security import Principal
 from app.modules.audit import service as audit
 from app.modules.studios import repository
 from app.modules.studios.domain import StudioPolicies, is_valid_timezone, load_policies
-from app.modules.studios.schemas import MemberOut, StudioOut, StudioPatch
+from app.modules.studios.schemas import MemberOut, PublicStudioOut, StudioOut, StudioPatch
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,3 +194,21 @@ async def update_studio(db: Database, principal: Principal, patch: StudioPatch) 
             after={"name": after.name, "timezone": after.timezone, "policies": after.policies.model_dump()},
         )
         return to_out(after)
+
+
+async def search_public(db: Database, query: str, limit: int = 5) -> list[PublicStudioOut]:
+    async with db.tenant(None) as uow:
+        rows = await repository.search_public(uow, query, limit)
+    return [PublicStudioOut(name=r.name, slug=r.slug) for r in rows]
+
+
+async def public_studio(db: Database, slug: str) -> PublicStudioOut:
+    async with db.tenant(None) as uow:
+        row = await repository.public_by_slug(uow, slug)
+    if row is None:
+        raise not_found("Studio")
+    return PublicStudioOut(name=row.name, slug=row.slug)
+
+
+async def user_studio_count(uow: UnitOfWork, user_id: uuid.UUID) -> int:
+    return await repository.user_studio_count(uow, user_id)
