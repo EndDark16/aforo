@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1](https://github.com/EndDark16/aforo/compare/v1.0.0...v1.0.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **demo:** seed six months of believable studio activity ([#37](https://github.com/EndDark16/aforo/issues/37)) ([810c5be](https://github.com/EndDark16/aforo/commit/810c5be90609ae4a7b33a41dad0d83c94aa10791))
+* **e2e:** run production checks in a throwaway e2e-smoke studio, never in the demo ([#34](https://github.com/EndDark16/aforo/issues/34)) ([50daef0](https://github.com/EndDark16/aforo/commit/50daef0d33ff560cf3baf642e3090bc0ed594db8))
+* **web:** open the client calendar on today ([#36](https://github.com/EndDark16/aforo/issues/36)) ([9e7e5f7](https://github.com/EndDark16/aforo/commit/9e7e5f74a82293877245f4aca0cf99a78574dc76))
+
 ## [1.0.0](https://github.com/EndDark16/aforo/compare/v0.3.0...v1.0.0) (2026-12-18)
 
 
