@@ -97,7 +97,9 @@ export default function ClientDetailPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold">{credits.available}</p>
+            <p className="text-3xl font-semibold" data-testid="client-credits">
+              {credits.available}
+            </p>
             <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
               {credits.lots
                 .filter((l) => !l.expired && l.remaining > 0)

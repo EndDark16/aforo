@@ -1,30 +1,52 @@
-import { CalendarCheck2, ListOrdered, ShieldCheck, Wallet } from "lucide-react";
+import {
+  BookOpen,
+  CalendarCheck2,
+  Code2,
+  ListOrdered,
+  RefreshCcw,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 
 import { Brand } from "@/components/brand";
 import { DemoButtons } from "@/components/demo-buttons";
 import { Button } from "@/components/ui/button";
 
-const FEATURES = [
+const REPO_URL = "https://github.com/EndDark16/aforo";
+// Rendered at build time, so the server-side API_URL (the same one the /api rewrite uses) is available.
+const API_DOCS_URL = `${process.env.API_URL ?? "http://localhost:8000"}/docs`;
+
+const CHALLENGES = [
   {
     icon: CalendarCheck2,
-    title: "Reservas sin sobrecupo",
+    title: "Cero sobrecupo",
     text: "Cada cupo se asigna una sola vez, incluso cuando cincuenta personas reservan al mismo tiempo.",
-  },
-  {
-    icon: ListOrdered,
-    title: "Lista de espera automática",
-    text: "Cuando alguien cancela, el cupo se ofrece al primero de la fila con un tiempo límite para aceptarlo.",
+    anchor: "1-no-overbooking-under-concurrency",
   },
   {
     icon: Wallet,
-    title: "Paquetes y créditos claros",
-    text: "Cada crédito queda registrado: compra, reserva, devolución y vencimiento, siempre cuadrados.",
+    title: "Créditos que siempre cuadran",
+    text: "Lotes con vencimiento y un libro de movimientos inmutable: compra, reserva, devolución y vencimiento.",
+    anchor: "2-credits-that-always-add-up",
+  },
+  {
+    icon: RefreshCcw,
+    title: "Reintentos seguros",
+    text: "Un doble toque o una red inestable nunca cobran dos veces: cada acción lleva su clave de idempotencia.",
+    anchor: "3-safe-retries-idempotency",
+  },
+  {
+    icon: ListOrdered,
+    title: "Lista de espera confiable",
+    text: "Cuando alguien cancela, el cupo se ofrece al siguiente con tiempo límite, mediante un outbox en PostgreSQL.",
+    anchor: "4-reliable-waitlist-with-a-postgresql-outbox",
   },
   {
     icon: ShieldCheck,
     title: "Datos aislados por estudio",
-    text: "Cada estudio ve solo su información, protegida en la base de datos y no solo en la aplicación.",
+    text: "Row Level Security en la base de datos: un estudio nunca ve la información de otro.",
+    anchor: "5-tenant-isolation-with-row-level-security",
   },
 ];
 
@@ -67,15 +89,42 @@ export default function Home() {
             </p>
           </div>
         </section>
-        <section className="border-t bg-secondary/40">
-          <div className="mx-auto grid max-w-6xl gap-6 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="space-y-2">
-                <Icon className="size-6 text-primary" aria-hidden />
-                <h3 className="font-semibold">{title}</h3>
-                <p className="text-sm text-muted-foreground">{text}</p>
-              </div>
-            ))}
+        <section
+          className="border-t bg-secondary/40"
+          aria-labelledby="challenges-title"
+        >
+          <div className="mx-auto max-w-6xl px-4 py-14">
+            <h2 id="challenges-title" className="mb-6 text-xl font-semibold">
+              Los cinco retos técnicos
+            </h2>
+            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+              {CHALLENGES.map(({ icon: Icon, title, text, anchor }) => (
+                <li key={title} className="space-y-2">
+                  <Icon className="size-6 text-primary" aria-hidden />
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="text-sm text-muted-foreground">{text}</p>
+                  <a
+                    href={`${REPO_URL}#${anchor}`}
+                    className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Cómo se resolvió
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button variant="outline" asChild>
+                <a href={API_DOCS_URL}>
+                  <BookOpen className="size-4" aria-hidden /> Documentación de
+                  la API
+                </a>
+              </Button>
+              <Button variant="outline" asChild>
+                <a href={REPO_URL}>
+                  <Code2 className="size-4" aria-hidden /> Código fuente
+                </a>
+              </Button>
+            </div>
           </div>
         </section>
       </main>

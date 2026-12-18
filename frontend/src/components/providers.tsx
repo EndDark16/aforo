@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
+import { ServerStatus } from "@/components/server-status";
 import { Toaster } from "@/components/ui/sonner";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
@@ -23,6 +24,7 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
+      <ServerStatus />
       <AuthProvider>{children}</AuthProvider>
       <Toaster richColors position="top-center" />
     </QueryClientProvider>

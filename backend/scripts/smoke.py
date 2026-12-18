@@ -23,8 +23,10 @@ def check(condition: bool, message: str) -> None:
 def main(argv: list[str]) -> int:
     base = argv[1].rstrip("/") if len(argv) > 1 else "http://localhost:8000"
     with httpx.Client(base_url=base, timeout=30) as http:
-        check(http.get("/health").json() == {"status": "ok"}, "health")
+        health = http.get("/health").json()
+        check(health.get("status") == "ok", f"health (commit {health.get('commit')})")
         check(http.get("/ready").status_code == 200, "ready (database reachable)")
+        check(http.get("/docs").status_code == 200, "interactive API docs")
         login = http.post("/v1/demo/login", json={"role": "client"})
         check(login.status_code == 200, "demo login as client")
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}

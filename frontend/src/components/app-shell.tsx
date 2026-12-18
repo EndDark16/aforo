@@ -4,9 +4,9 @@ import {
   BarChart3,
   CalendarDays,
   CreditCard,
-  Inbox,
   LayoutGrid,
   LogOut,
+  Mail,
   Menu,
   Package,
   ScrollText,
@@ -55,7 +55,7 @@ const NAV: NavItem[] = [
     roles: ["client"],
   },
   { href: "/creditos", label: "Créditos", icon: CreditCard, roles: ["client"] },
-  { href: "/bandeja", label: "Bandeja", icon: Inbox, roles: ["client"] },
+  { href: "/bandeja", label: "Bandeja", icon: Mail, roles: ["client"] },
   { href: "/estudio/panel", label: "Panel", icon: BarChart3, roles: ["owner"] },
   {
     href: "/estudio",
@@ -218,6 +218,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="hidden text-sm md:inline">
               {session?.user.full_name}
             </span>
+            {role !== "client" ? (
+              <Button variant="ghost" size="icon" asChild>
+                <Link
+                  href="/bandeja"
+                  aria-label="Bandeja de correos"
+                  title="Bandeja de correos"
+                >
+                  <Mail className="size-4" />
+                </Link>
+              </Button>
+            ) : null}
             <Button variant="ghost" size="sm" onClick={() => void signOut()}>
               <LogOut className="size-4" aria-hidden />
               Salir

@@ -1,5 +1,7 @@
 name: e2e
 
+# Full stack in Docker Compose (Postgres, Mailpit, API image), the demo seeded through the real
+# services, then the production build of the web app driven by Playwright.
 on:
   push:
     branches: [main]
@@ -15,43 +17,17 @@ permissions:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 30
     env:
-      DATABASE_URL: postgresql://aforo_app:aforo_app_ci@localhost:5432/aforo
-      MIGRATIONS_DATABASE_URL: postgresql://aforo_owner:aforo_owner@localhost:5432/aforo
-      APP_DB_PASSWORD: aforo_app_ci
-      JWT_SECRET: ci-only-jwt-secret-0123456789-0123456789-abcdef
-      JOBS_SECRET: ci-only-jobs-secret-0123456789
-      DEMO_MODE: "true"
-      COOKIE_SECURE: "false"
-      PORT: "8000"
-      # Every browser in the run shares 127.0.0.1, so the per-IP auth budget is raised for this job only.
+      # Every browser in the run shares one IP, so the per-IP auth budget is raised for this job only.
       AUTH_RATE_LIMIT_PER_MINUTE: "1000"
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: backend/uv.lock
-      - run: uv python install 3.12
-      - run: uv sync --frozen
-      - run: psql "postgresql://postgres:postgres@localhost:5432/postgres" -f ../infra/postgres/init.sql
-      - name: Start API (migrations + app role + uvicorn)
-        run: |
-          uv run python -m scripts.start > ../api.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://localhost:8000/ready && break; sleep 1; done
-      - run: uv run python -m scripts.seed_demo
-      - run: uv run python -m scripts.smoke http://localhost:8000
+      - name: Start the stack
+        run: docker compose up -d --build --wait db mailpit api
+      - name: Seed the demo studio
+        run: docker compose exec -T api python -m scripts.seed_demo
+      - name: API smoke test
+        run: docker compose exec -T api python -m scripts.smoke http://localhost:8000
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -70,14 +46,16 @@ jobs:
         env:
           CI: "true"
           API_URL: http://localhost:8000
+          E2E_API_URL: http://localhost:8000
         run: npm run e2e
       - name: Ledger is still consistent after the browser tests
-        run: uv run python -m scripts.admin verify-ledger
+        run: docker compose exec -T api python -m scripts.admin verify-ledger
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
           name: playwright-report
           path: frontend/playwright-report
           retention-days: 7
-      - if: failure()
-        run: cat ../api.log
+      - name: API logs
+        if: failure()
+        run: docker compose logs api

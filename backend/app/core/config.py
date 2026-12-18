@@ -6,7 +6,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _SSL_PARAMS = {"sslmode", "channel_binding", "ssl"}
@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     # Per-IP budget for login, register and refresh (section 9.7). Only test environments where
     # every browser shares one IP (end-to-end runs) should raise it.
     auth_rate_limit_per_minute: int = Field(default=10, ge=1)
+    # Commit being served, so the post-deploy smoke test knows the new version is live.
+    # Render sets RENDER_GIT_COMMIT on every deploy.
+    git_commit: str = Field(default="dev", validation_alias=AliasChoices("GIT_COMMIT", "RENDER_GIT_COMMIT"))
     log_level: str = "INFO"
     db_pool_size: int = 10
     outbox_poll_seconds: float = 5.0
