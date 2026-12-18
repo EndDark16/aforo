@@ -19,6 +19,7 @@ from app.modules.audit import service as audit
 from app.modules.bookings import repository
 from app.modules.bookings.domain import (
     BookingStatus,
+    booking_window,
     cancellation_status,
     ensure_bookable,
     ensure_client_not_blocked,
@@ -250,46 +251,40 @@ async def calendar(
         raise AppError("VALIDATION_ERROR", "'to' must be after 'from'")
     if end - start > MAX_CALENDAR_RANGE:
         raise AppError("VALIDATION_ERROR", "The range cannot exceed 62 days")
-    now = clock.now()
     async with db.tenant(principal.studio_id) as uow:
         sessions = await catalog.list_session_outs(uow, start=start, end=end)
-        ids = [s.id for s in sessions]
-        if principal.role == "client":
-            bflags = await repository.flags_for_client(uow, principal.user_id, ids)
-            wflags = await waitlist.flags_for_client(uow, principal.user_id, ids)
-            for s in sessions:
-                if (b := bflags.get(s.id)) is not None:
-                    s.my_booking_id, s.my_booking_status = b.id, b.status
-                if (w := wflags.get(s.id)) is not None:
-                    s.my_waitlist_id, s.my_waitlist_status = w.id, w.status
-                    s.my_waitlist_position = int(w.queue_position) if w.status == "waiting" else None
-                    s.my_offer_expires_at = (
-                        w.offer_expires_at
-                        if w.status == "offered" and w.offer_expires_at and w.offer_expires_at > now
-                        else None
-                    )
-        else:
-            counts = await waitlist.counts_for_sessions(uow, ids)
-            for s in sessions:
-                s.waitlist_count = counts.get(s.id, 0)
+        await _decorate(uow, principal, sessions, clock.now())
         return sessions
 
 
 async def get_session(db: Database, principal: Principal, session_id: uuid.UUID, clock: Clock) -> SessionOut:
     async with db.tenant(principal.studio_id) as uow:
         s = await catalog.get_session_out(uow, session_id)
-        if principal.role == "client":
-            b = (await repository.flags_for_client(uow, principal.user_id, [s.id])).get(s.id)
-            w = (await waitlist.flags_for_client(uow, principal.user_id, [s.id])).get(s.id)
-            if b is not None:
-                s.my_booking_id, s.my_booking_status = b.id, b.status
-            if w is not None:
-                s.my_waitlist_id, s.my_waitlist_status = w.id, w.status
-                s.my_waitlist_position = int(w.queue_position) if w.status == "waiting" else None
-                s.my_offer_expires_at = w.offer_expires_at if w.status == "offered" else None
-        else:
-            s.waitlist_count = (await waitlist.counts_for_sessions(uow, [s.id])).get(s.id, 0)
+        await _decorate(uow, principal, [s], clock.now())
         return s
+
+
+async def _decorate(uow: UnitOfWork, principal: Principal, sessions: list[SessionOut], now: datetime) -> None:
+    """Add the booking window and the caller's own booking/waitlist state (clients) or queue sizes (staff)."""
+    policies = (await studios.current(uow)).policies
+    for s in sessions:
+        s.booking_opens_at, s.booking_closes_at = booking_window(s.starts_at, policies)
+    ids = [s.id for s in sessions]
+    if principal.role != "client":
+        counts = await waitlist.counts_for_sessions(uow, ids)
+        for s in sessions:
+            s.waitlist_count = counts.get(s.id, 0)
+        return
+    bflags = await repository.flags_for_client(uow, principal.user_id, ids)
+    wflags = await waitlist.flags_for_client(uow, principal.user_id, ids)
+    for s in sessions:
+        if (b := bflags.get(s.id)) is not None:
+            s.my_booking_id, s.my_booking_status = b.id, b.status
+        if (w := wflags.get(s.id)) is not None:
+            s.my_waitlist_id, s.my_waitlist_status = w.id, w.status
+            s.my_waitlist_position = int(w.queue_position) if w.status == "waiting" else None
+            live_offer = w.status == "offered" and w.offer_expires_at is not None and w.offer_expires_at > now
+            s.my_offer_expires_at = w.offer_expires_at if live_offer else None
 
 
 async def roster(db: Database, principal: Principal, session_id: uuid.UUID) -> RosterOut:

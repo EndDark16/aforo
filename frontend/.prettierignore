@@ -1,0 +1,8 @@
+.next
+node_modules
+coverage
+playwright-report
+test-results
+openapi.json
+src/lib/api-schema.ts
+package-lock.json

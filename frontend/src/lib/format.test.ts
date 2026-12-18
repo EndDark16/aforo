@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  capitalize,
+  formatCOP,
+  formatDateTime,
+  formatTime,
+  localDateKey,
+  minutesUntil,
+  parseCOP,
+  weekDays,
+  weekStart,
+} from "./format";
+
+const TZ = "America/Bogota";
+
+describe("COP money", () => {
+  it("formats integers with dot thousands separators", () => {
+    expect(formatCOP(140000)).toBe("$ 140.000");
+    expect(formatCOP(1234567)).toBe("$ 1.234.567");
+    expect(formatCOP(0)).toBe("$ 0");
+    expect(formatCOP(-5000)).toBe("-$ 5.000");
+  });
+
+  it("parses what it formats, and plain digits", () => {
+    expect(parseCOP("$ 140.000")).toBe(140000);
+    expect(parseCOP("140000")).toBe(140000);
+    expect(parseCOP("  ")).toBeNull();
+    expect(parseCOP(formatCOP(987654))).toBe(987654);
+  });
+});
+
+describe("dates in the studio time zone", () => {
+  // 2026-12-17 23:30 UTC is 18:30 on Thursday in Bogotá (UTC-5).
+  const instant = "2026-12-17T23:30:00Z";
+
+  it("formats times in Spanish (Colombia) style", () => {
+    expect(formatTime(instant, TZ)).toBe("6:30 p. m.");
+    expect(formatTime("2026-12-17T11:05:00Z", TZ)).toBe("6:05 a. m.");
+    expect(formatDateTime(instant, TZ)).toBe("jue 17 dic, 6:30 p. m.");
+  });
+
+  it("keys days by the local calendar date, not UTC", () => {
+    expect(localDateKey("2026-12-18T03:00:00Z", TZ)).toBe("2026-12-17");
+  });
+
+  it("starts the week on Monday at local midnight", () => {
+    const start = weekStart(new Date(instant), TZ);
+    expect(start.toISOString()).toBe("2026-12-14T05:00:00.000Z");
+    const days = weekDays(start, TZ);
+    expect(days).toHaveLength(7);
+    expect(days.map((d) => localDateKey(d, TZ))).toEqual([
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+    ]);
+  });
+
+  it("counts whole minutes until a moment, never negative", () => {
+    const now = new Date("2026-12-17T12:00:00Z");
+    expect(minutesUntil("2026-12-17T12:30:00Z", now)).toBe(30);
+    expect(minutesUntil("2026-12-17T11:00:00Z", now)).toBe(0);
+  });
+
+  it("capitalizes the first letter only", () => {
+    expect(capitalize("jueves 17")).toBe("Jueves 17");
+    expect(capitalize("")).toBe("");
+  });
+});

@@ -56,6 +56,33 @@ jobs:
         run: uv run pytest -m "not concurrency" --cov --cov-report=term --cov-report=json -q
       - name: Domain coverage >= 95%
         run: uv run python scripts/check_domain_coverage.py coverage.json 95
+      - name: OpenAPI contract is committed
+        run: |
+          uv run python -m scripts.export_openapi ../frontend/openapi.json
+          git diff --exit-code ../frontend/openapi.json
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: API types match the OpenAPI contract
+        run: |
+          npm run gen:api
+          git diff --exit-code src/lib/api-schema.ts
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run build
 
   races:
     runs-on: ubuntu-latest
@@ -86,7 +113,7 @@ jobs:
 
   ci:
     if: always()
-    needs: [backend, races]
+    needs: [backend, races, frontend]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs passed
