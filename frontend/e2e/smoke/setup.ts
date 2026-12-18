@@ -14,7 +14,7 @@ import { saveState } from "./state";
 test("create the e2e-smoke studio with an owner, a coach and a client", async ({
   request,
 }) => {
-  const since = new Date(Date.now() - 5_000).toISOString();
+  const since = new Date().toISOString();
   await purgeSmokeStudio(request); // a previous run may have stopped half-way
   const fx = await createStudio(request, SMOKE_SLUG);
   const coach = await createCoach(request, fx);

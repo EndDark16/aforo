@@ -93,7 +93,8 @@ async function resolve(context, token, route) {
     const sessions = await r.json();
     const list = sessions.items ?? sessions;
     const pick =
-      list.find((s) => s.booked_count > 0 && new Date(s.starts_at) < now) ?? list[0];
+      list.find((s) => s.booked_count > 0 && new Date(s.starts_at) < now) ??
+      list[0];
     return `/estudio/clases/${pick.id}`;
   }
   return route;

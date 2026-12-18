@@ -146,7 +146,7 @@ def main(argv: list[str]) -> int:
             print("JOBS_SECRET is not set: skipped the flow in the e2e-smoke studio.")
             return 0
         jobs = {"X-Jobs-Secret": secret}
-        since = datetime.now(UTC) - timedelta(seconds=5)
+        since = datetime.now(UTC)
         purge(http, jobs)
         try:
             flow(http, jobs)
