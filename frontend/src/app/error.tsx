@@ -11,7 +11,7 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   return (
-    <div
+    <main
       className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center"
       role="alert"
     >
@@ -26,6 +26,6 @@ export default function ErrorPage({
         </code>
       ) : null}
       <Button onClick={reset}>Reintentar</Button>
-    </div>
+    </main>
   );
 }

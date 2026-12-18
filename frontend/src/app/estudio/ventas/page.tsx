@@ -8,16 +8,9 @@ import {
   LoadingRows,
   PageHeader,
 } from "@/components/states";
+import { ResponsiveTable } from "@/components/responsive-table";
 import { SellDialog } from "@/components/staff/sell-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { usePaged } from "@/hooks/use-paged";
 import { useAuth } from "@/lib/auth";
 import {
@@ -58,40 +51,44 @@ export default function SalesPage() {
         <EmptyState title="Aún no hay ventas." />
       ) : (
         <div className="rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Cliente</TableHead>
-                <TableHead className="hidden md:table-cell">Paquete</TableHead>
-                <TableHead className="hidden sm:table-cell">Medio</TableHead>
-                <TableHead className="hidden lg:table-cell">Vendió</TableHead>
-                <TableHead className="text-right">Valor</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sales.items.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="whitespace-nowrap">
-                    {capitalize(formatDateTime(p.created_at, timezone))}
-                  </TableCell>
-                  <TableCell>{p.client_name}</TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {p.package_name}
-                  </TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    {PAYMENT_METHOD[p.method] ?? p.method}
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    {p.seller_name}
-                  </TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {formatCOP(p.amount_cop)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ResponsiveTable
+            label="Ventas"
+            rows={sales.items}
+            rowKey={(p) => p.id}
+            columns={[
+              {
+                header: "Fecha",
+                className: "whitespace-nowrap",
+                cell: (p) => capitalize(formatDateTime(p.created_at, timezone)),
+              },
+              { header: "Cliente", card: "title", cell: (p) => p.client_name },
+              {
+                header: "Paquete",
+                className: "hidden md:table-cell",
+                card: "hidden",
+                cell: (p) => p.package_name,
+              },
+              {
+                header: "Medio",
+                className: "hidden sm:table-cell",
+                card: "hidden",
+                cell: (p) => PAYMENT_METHOD[p.method] ?? p.method,
+              },
+              {
+                header: "Vendió",
+                className: "hidden lg:table-cell",
+                cell: (p) => p.seller_name,
+                cardCell: (p) =>
+                  `${PAYMENT_METHOD[p.method] ?? p.method} · ${p.package_name} · vendió ${p.seller_name}`,
+              },
+              {
+                header: "Valor",
+                className: "text-right font-medium tabular-nums",
+                card: "value",
+                cell: (p) => formatCOP(p.amount_cop),
+              },
+            ]}
+          />
         </div>
       )}
       {sales.hasNextPage ? (

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarPlus, Plus } from "lucide-react";
 import { useState } from "react";
 
+import { StatusBadge } from "@/components/status-badge";
 import { OwnerOnly } from "@/components/staff/owner-only";
 import {
   EmptyState,
@@ -11,7 +12,6 @@ import {
   LoadingRows,
   PageHeader,
 } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -467,7 +467,7 @@ function Catalog() {
                               </span>
                             </span>
                             {!t.active ? (
-                              <Badge variant="outline">Pausado</Badge>
+                              <StatusBadge kind="template" status="paused" />
                             ) : null}
                             <Switch
                               checked={t.active}

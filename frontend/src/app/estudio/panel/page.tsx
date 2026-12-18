@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { ResponsiveTable } from "@/components/responsive-table";
 import { OwnerOnly } from "@/components/staff/owner-only";
 import { ErrorState, LoadingRows, PageHeader } from "@/components/states";
 import {
@@ -21,14 +22,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -103,12 +96,12 @@ function Heatmap({ data }: { data: Occupancy }) {
   return (
     <div className="overflow-x-auto">
       <table
-        className="w-full border-separate border-spacing-1 text-xs"
+        className="w-full table-fixed border-separate border-spacing-0.5 text-[11px] sm:border-spacing-1 sm:text-xs"
         aria-label="Ocupación promedio por día y hora"
       >
         <thead>
           <tr>
-            <th className="w-12" />
+            <th className="w-9 sm:w-12" />
             {WEEKDAYS.map((d) => (
               <th
                 key={d}
@@ -135,7 +128,7 @@ function Heatmap({ data }: { data: Occupancy }) {
                 return (
                   <td
                     key={wd}
-                    className="h-9 min-w-10 rounded-md text-center tabular-nums"
+                    className="h-9 rounded-md text-center tabular-nums"
                     style={{
                       backgroundColor: c
                         ? `color-mix(in oklch, var(--primary) ${Math.max(8, pct ?? 0)}%, transparent)`
@@ -357,28 +350,35 @@ function Dashboard() {
                 Nadie tiene créditos por vencer.
               </p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Cliente</TableHead>
-                    <TableHead className="text-right">Créditos</TableHead>
-                    <TableHead className="text-right">Vence</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(expiring.data ?? []).slice(0, 8).map((l) => (
-                    <TableRow key={l.lot_id}>
-                      <TableCell>{l.full_name}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {l.remaining}
-                      </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
-                        {formatShortDay(l.expires_at, timezone)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <ResponsiveTable
+                label="Créditos por vencer"
+                layout="cards"
+                inset={false}
+                rows={(expiring.data ?? []).slice(0, 8)}
+                rowKey={(l) => l.lot_id}
+                columns={[
+                  {
+                    header: "Cliente",
+                    card: "title",
+                    cell: (l) => l.full_name,
+                  },
+                  {
+                    header: "Créditos",
+                    className: "text-right tabular-nums",
+                    card: "value",
+                    cell: (l) => l.remaining,
+                    cardCell: (l) =>
+                      `${l.remaining} ${l.remaining === 1 ? "crédito" : "créditos"}`,
+                  },
+                  {
+                    header: "Vence",
+                    className: "text-right whitespace-nowrap",
+                    cell: (l) => formatShortDay(l.expires_at, timezone),
+                    cardCell: (l) =>
+                      `Vence el ${formatShortDay(l.expires_at, timezone)}`,
+                  },
+                ]}
+              />
             )}
           </CardContent>
         </Card>

@@ -57,7 +57,7 @@ export default function BookPage() {
         </Alert>
       ) : null}
       {offers.length > 0 ? (
-        <Alert className="mb-4 border-primary">
+        <Alert className="mb-4 border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
           <AlertTitle>¡Se liberó un cupo para ti!</AlertTitle>
           <AlertDescription>
             {offers
