@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0](https://github.com/EndDark16/aforo/compare/v0.3.0...v1.0.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* serialize demo resets with an advisory lock ([#31](https://github.com/EndDark16/aforo/issues/31)) ([24d8d70](https://github.com/EndDark16/aforo/commit/24d8d7028b9c5f11c91a2a0203fcfb43e5b26df8))
+* skip the silent refresh for anonymous visitors and use the real production URLs ([#30](https://github.com/EndDark16/aforo/issues/30)) ([3eb0ec9](https://github.com/EndDark16/aforo/commit/3eb0ec962673a6c1db201a53262e937f8dfaf0fd))
+
+
+### Documentation
+
+* load test, architecture, ADRs, API reference, study guide and deployment ([#27](https://github.com/EndDark16/aforo/issues/27)) ([b4521c1](https://github.com/EndDark16/aforo/commit/b4521c13aafd06ac58fc338ed336072c905af80f)), closes [#20](https://github.com/EndDark16/aforo/issues/20) [#21](https://github.com/EndDark16/aforo/issues/21)
+
 ## [0.3.0](https://github.com/EndDark16/aforo/compare/v0.2.0...v0.3.0) (2026-12-18)
 
 
