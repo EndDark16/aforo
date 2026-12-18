@@ -24,8 +24,14 @@ jobs:
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Wake the API
+        if: steps.config.outputs.ready == 'true'
+        # A sleeping free instance takes about a minute to start; retries are safe on GET /health.
+        run: curl --fail --retry 8 --retry-delay 15 --retry-all-errors --max-time 60 -sS "$API_BASE_URL/health"
       - name: Reset the public demo studio
         if: steps.config.outputs.ready == 'true'
+        # One call, no retries: the reset takes minutes against Neon, and a retried POST while it
+        # still runs would be refused with 409 (resets are serialized by an advisory lock).
         run: |
-          curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS -X POST \
+          curl --fail-with-body --max-time 900 -sS -X POST \
             -H "X-Jobs-Secret: $JOBS_SECRET" "$API_BASE_URL/internal/jobs/reset-demo"

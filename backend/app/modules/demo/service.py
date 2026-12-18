@@ -11,6 +11,8 @@ import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import text
+
 from app.core.clock import Clock, FrozenClock
 from app.core.db import Database
 from app.core.errors import AppError, not_found
@@ -47,6 +49,9 @@ from app.modules.waitlist import service as waitlist
 
 log = get_logger(__name__)
 
+# Session-level advisory lock that serializes resets across requests and instances. A reset takes
+# minutes against a remote database; a second one purging the tenant mid-seed corrupted both.
+RESET_LOCK_KEY = 4_101_702_017
 HISTORY_DAYS = 28
 _TZ = ZoneInfo("America/Bogota")
 FUTURE_WEEKS = 2
@@ -308,9 +313,19 @@ async def seed(db: Database, *, now: datetime, secret: str) -> uuid.UUID:
 
 
 async def reset(db: Database, *, clock: Clock, secret: str) -> int:
-    async with db.tenant(None) as uow:
-        await repository.purge_demo_studio(uow)
-    await seed(db, now=clock.now(), secret=secret)
+    """Purge and re-seed the demo tenant. Refuses (409) while another reset is running."""
+    async with db.engine.connect() as lock_conn:
+        acquired = await lock_conn.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": RESET_LOCK_KEY})
+        await lock_conn.commit()
+        if not acquired:
+            raise AppError("CONFLICT", "A demo reset is already running")
+        try:
+            async with db.tenant(None) as uow:
+                await repository.purge_demo_studio(uow)
+            await seed(db, now=clock.now(), secret=secret)
+        finally:
+            await lock_conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": RESET_LOCK_KEY})
+            await lock_conn.commit()
     return 1
 
 

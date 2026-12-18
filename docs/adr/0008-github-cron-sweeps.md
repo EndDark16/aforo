@@ -37,6 +37,11 @@ Each job:
 - **records itself** in `job_runs` (start, end, status, items, error), which owners can see;
 - **wakes the instance**: curl retries with long timeouts cover the cold start.
 
+The nightly demo reset is the exception: it is not idempotent (it purges and re-seeds the demo
+tenant through the real services, which takes minutes against Neon), so it holds a Postgres
+advisory lock and a concurrent call gets `409`. The workflow wakes the API with `GET /health` first
+and then sends a single `POST` with a long timeout and no retries.
+
 Reads never depend on a sweep having run: an offer past `offer_expires_at` is treated as expired
 immediately, and an expired lot is not spendable, before any sweep marks it.
 
