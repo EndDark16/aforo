@@ -12,8 +12,8 @@ v1.0.0 is published and running in production.
 ## v1.1.0 progress
 | Group | Findings | Status | PR |
 | --- | --- | --- | --- |
-| 1 | C2: E2E isolated in `e2e-smoke` | In review | — |
-| 2 | C1: calendar opens on today | Pending | — |
+| 1 | C2: E2E isolated in `e2e-smoke` | Done | #34 |
+| 2 | C1: calendar opens on today | In review | — |
 | 3 | C3: realistic six-month seed | Pending | — |
 | 4 | C4, C5: StatusBadge, mobile card tables | Pending | — |
 | 5 | I1–I6 | Pending | — |
@@ -33,6 +33,11 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   Against a deployed URL Playwright only runs the smoke projects; the demo-based specs stay on the
   local Compose stack. To respect the production limit of 10 sign-ins per minute, the desktop walk
   signs in through the form and the mobile walk resumes those sessions.
+- **C1.** On phones (< 640 px) the client calendar shows one day at a time with a strip of the seven
+  days, opening on today. On a computer the client's current week starts today. Today's classes the
+  client can no longer book (ended, started or closed) are collapsed under "Ver clases anteriores";
+  their own bookings and waitlist places stay visible until the class ends. Staff calendars are
+  unchanged.
 
 ## Releases
 | Version | Status | Content |
