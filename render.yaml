@@ -34,7 +34,7 @@ services:
         sync: false
       - key: JOBS_SECRET
         sync: false
-      # The Vercel URL, e.g. https://aforo.vercel.app (CORS allow-list).
+      # The Vercel URL, e.g. https://aforo-reservas-one.vercel.app (CORS allow-list).
       - key: FRONTEND_ORIGIN
         sync: false
       # Optional: leave empty to keep emails in the in-app inbox only.

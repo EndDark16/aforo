@@ -93,6 +93,20 @@ async function parse(response: Response): Promise<unknown> {
 /** Longest wait honoured for a rate-limited refresh before giving up (ms). */
 export const MAX_REFRESH_WAIT_MS = 30_000;
 
+/** Readable companion of the httpOnly refresh cookie, set and cleared by the API. */
+export const SESSION_HINT_COOKIE = "aforo_session";
+
+/**
+ * Whether the browser may hold a refresh cookie. Anonymous visitors have no hint, so the
+ * silent refresh is skipped instead of producing a 401 in the console.
+ */
+export function mayHaveSession(): boolean {
+  if (typeof document === "undefined") return true;
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim().startsWith(`${SESSION_HINT_COOKIE}=`));
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -103,6 +117,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function refreshSession(): Promise<AuthSession | null> {
   refreshing ??= (async () => {
     try {
+      if (!mayHaveSession()) {
+        if (accessToken) setSession(null);
+        return null;
+      }
       const post = () =>
         fetch(`${API_BASE}/v1/auth/refresh`, {
           method: "POST",

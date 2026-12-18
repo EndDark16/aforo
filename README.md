@@ -1,4 +1,4 @@
-**[Live demo](https://aforo-reservas.vercel.app)** · **[API docs](https://aforo-api.onrender.com/docs)** · **[Latest release](https://github.com/EndDark16/aforo/releases/latest)**
+**[Live demo](https://aforo-reservas-one.vercel.app)** · **[API docs](https://aforo-api-5rzb.onrender.com/docs)** · **[Latest release](https://github.com/EndDark16/aforo/releases/latest)**
 
 # Aforo
 
@@ -25,7 +25,7 @@ auditable credit history, while keeping every studio's data invisible to every o
 
 ## Try the demo
 
-Open the [live demo](https://aforo-reservas.vercel.app) and choose **Entrar como cliente**,
+Open the [live demo](https://aforo-reservas-one.vercel.app) and choose **Entrar como cliente**,
 **coach** or **dueña**: one click, no sign-up. The demo studio *Pulso Studio* is reset every night.
 
 - **Client:** book and cancel classes, join a waitlist, see credits and the inbox.
@@ -271,7 +271,7 @@ Resuelve cinco retos:
 4. **Lista de espera confiable:** outbox en PostgreSQL con `SKIP LOCKED`.
 5. **Aislamiento entre estudios:** RLS forzado y un rol sin privilegios.
 
-Cada reto tiene su prueba y su ADR. La [demo](https://aforo-reservas.vercel.app) entra con un clic
+Cada reto tiene su prueba y su ADR. La [demo](https://aforo-reservas-one.vercel.app) entra con un clic
 como cliente, coach o dueña. La guía de estudio en español está en
 [docs/STUDY_GUIDE.md](docs/STUDY_GUIDE.md).
 

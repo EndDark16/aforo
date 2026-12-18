@@ -15,10 +15,12 @@ endpoints under `/internal/jobs`. The web app reaches the API through its own `/
 
 - **Login:** `POST /v1/auth/login` (or `register`, `register-studio`, `demo/login`) returns a 15-minute
   access token in the body and sets the refresh token as an `HttpOnly` cookie limited to
-  `/api/v1/auth` (the path the browser sees through the web app's proxy).
+  `/api/v1/auth` (the path the browser sees through the web app's proxy). A readable companion
+  cookie, `aforo_session=1` (path `/`, no secret), tells the web app that a session may exist.
 - **Requests:** send `Authorization: Bearer <access token>`.
 - **Refresh:** `POST /v1/auth/refresh` rotates the refresh token. Reusing an already rotated token
-  revokes the whole family, which forces a new login.
+  revokes the whole family, which forces a new login. A rejected refresh, and a logout, clear both
+  cookies.
 - **Tenant:** the token carries the studio and the role (`owner`, `coach`, `client`); every query
   runs under that studio's row-level security.
 

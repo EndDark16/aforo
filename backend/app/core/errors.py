@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi.responses import JSONResponse
+
 PROBLEM_JSON = "application/problem+json"
 
 _TITLES: dict[str, str] = {
@@ -101,3 +103,14 @@ def not_found(entity: str = "Resource") -> AppError:
 
 def status_for(code: str) -> int:
     return _STATUS[code]
+
+
+def problem_response(error: AppError, request_id: str | None = None) -> JSONResponse:
+    """Render an error as an RFC 9457 response (the request id is only shown for 5xx)."""
+    body = error.to_problem()
+    if request_id and error.status >= 500:
+        body["request_id"] = request_id
+    headers = {}
+    if error.code == "RATE_LIMITED" and "retry_after" in error.extra:
+        headers["Retry-After"] = str(error.extra["retry_after"])
+    return JSONResponse(status_code=error.status, content=body, media_type=PROBLEM_JSON, headers=headers)

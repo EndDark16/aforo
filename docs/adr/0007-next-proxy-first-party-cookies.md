@@ -6,7 +6,7 @@
 
 The web app runs on Vercel and the API on Render, on different domains. The refresh token must
 live in an `HttpOnly` cookie, out of reach of JavaScript. Browsers increasingly block third-party
-cookies (Safari ITP, Chrome's phase-out), so a cookie set by `aforo-api.onrender.com` while the user
+cookies (Safari ITP, Chrome's phase-out), so a cookie set by `aforo-api-5rzb.onrender.com` while the user
 is on the Vercel domain may never be sent back.
 
 ## Options
@@ -26,7 +26,9 @@ Option 4 (`frontend/next.config.ts`, `rewrites`).
   `/api/v1/auth`. The access token (15 min) lives only in memory.
 - **Silent refresh:** the app renews the access token a minute before it expires and after a
   `401`, single flight (one refresh at a time). On page load it restores the session from the
-  cookie.
+  cookie, but only when the readable `aforo_session` hint cookie is present: JavaScript cannot see
+  the `HttpOnly` cookie, and calling `/refresh` for every anonymous visitor would log a `401` in the
+  console. The hint holds no secret; it is set and cleared together with the refresh cookie.
 - **CORS:** the API's CORS allows only `FRONTEND_ORIGIN`; normal traffic is same-origin and never
   needs it.
 - **Content Security Policy:** `connect-src 'self'`, `frame-ancestors 'none'`, no third-party

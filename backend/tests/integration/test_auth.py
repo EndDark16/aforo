@@ -193,6 +193,42 @@ async def test_refresh_without_or_with_unknown_cookie(client: httpx.AsyncClient)
     assert (await client.post("/v1/auth/refresh", headers=refresh_cookie("x" * 40))).status_code == 401
 
 
+async def test_session_hint_cookie_follows_the_refresh_cookie(client: httpx.AsyncClient) -> None:
+    """The web app reads `aforo_session` to skip /refresh for anonymous visitors (no 401 in the console)."""
+    response = await client.post(
+        "/v1/auth/register-studio",
+        json={
+            "studio_name": "Hint",
+            "studio_slug": "hint-studio",
+            "owner": {"full_name": "Owner", "email": "hint@example.com", "password": helpers.PASSWORD},
+        },
+    )
+    assert response.status_code == 201, response.text
+    set_cookies = response.headers.get_list("set-cookie")
+    hint = next(c for c in set_cookies if c.startswith("aforo_session="))
+    assert "aforo_session=1" in hint
+    assert "Path=/;" in hint or hint.endswith("Path=/")
+    assert "httponly" not in hint.lower()
+    refresh = next(c for c in set_cookies if c.startswith("aforo_refresh="))
+    assert "httponly" in refresh.lower()
+
+
+def _cleared(response: httpx.Response) -> set[str]:
+    return {
+        c.split("=", 1)[0]
+        for c in response.headers.get_list("set-cookie")
+        if "max-age=0" in c.lower() or "expires=thu, 01 jan 1970" in c.lower()
+    }
+
+
+async def test_failed_refresh_and_logout_clear_both_cookies(client: httpx.AsyncClient) -> None:
+    rejected = await client.post("/v1/auth/refresh", headers=refresh_cookie("x" * 40))
+    assert rejected.status_code == 401
+    assert _cleared(rejected) == {"aforo_refresh", "aforo_session"}
+    out = await client.post("/v1/auth/logout")
+    assert _cleared(out) == {"aforo_refresh", "aforo_session"}
+
+
 async def test_refresh_token_expires(client: httpx.AsyncClient, clock: FrozenClock) -> None:
     studio = await helpers.register_studio(client)
     clock.advance(days=15)

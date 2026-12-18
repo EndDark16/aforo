@@ -7,6 +7,7 @@ from fastapi import APIRouter, Cookie, Query, Request, Response
 from pydantic import BaseModel
 
 from app.core.config import Settings
+from app.core.errors import AppError, problem_response
 from app.core.http import errors
 from app.core.pagination import Page
 from app.core.security import REFRESH_TOKEN_TTL
@@ -35,6 +36,9 @@ router = APIRouter(tags=["identity"])
 
 REFRESH_COOKIE = "aforo_refresh"
 COOKIE_PATH = "/api/v1/auth"
+# Readable companion of the httpOnly refresh cookie. It carries no secret, only tells the web
+# app that a session may exist, so anonymous visitors never call /refresh (and never see a 401).
+SESSION_HINT_COOKIE = "aforo_session"
 
 
 def client_ip(request: Request, settings: Settings) -> str:
@@ -51,6 +55,11 @@ def rate_limit_ip(request: Request, settings: Settings, bucket: str, clock_now: 
     limiter.hit(f"{bucket}:{client_ip(request, settings)}", clock_now)
 
 
+def clear_session_cookies(response: Response) -> None:
+    response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH)
+    response.delete_cookie(SESSION_HINT_COOKIE, path="/")
+
+
 def set_session_cookie(response: Response, issued: IssuedSession, settings: Settings) -> AuthSessionOut:
     response.set_cookie(
         REFRESH_COOKIE,
@@ -60,6 +69,15 @@ def set_session_cookie(response: Response, issued: IssuedSession, settings: Sett
         secure=settings.cookie_secure,
         samesite="lax",
         path=COOKIE_PATH,
+    )
+    response.set_cookie(
+        SESSION_HINT_COOKIE,
+        "1",
+        max_age=int(REFRESH_TOKEN_TTL.total_seconds()),
+        httponly=False,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/",
     )
     response.headers["Cache-Control"] = "no-store"
     return issued.body
@@ -124,13 +142,16 @@ async def refresh(
     clock: ClockDep,
     settings: SettingsDep,
     aforo_refresh: Annotated[str | None, Cookie()] = None,
-) -> AuthSessionOut:
+) -> AuthSessionOut | Response:
     rate_limit_ip(request, settings, "refresh", clock.now())
     try:
         issued = await service.refresh(db, aforo_refresh, secret=settings.jwt_secret, clock=clock)
-    except Exception:
-        response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH)
-        raise
+    except AppError as error:
+        # Headers set on the injected `response` are dropped when an exception handler renders the
+        # error, so the rejection is rendered here to make the browser forget both cookies.
+        rejected = problem_response(error)
+        clear_session_cookies(rejected)
+        return rejected
     return set_session_cookie(response, issued, settings)
 
 
@@ -138,7 +159,7 @@ async def refresh(
 async def logout(db: DbDep, clock: ClockDep, aforo_refresh: Annotated[str | None, Cookie()] = None) -> Response:
     await service.logout(db, aforo_refresh, clock=clock)
     out = Response(status_code=204)
-    out.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH)
+    clear_session_cookies(out)
     return out
 
 
