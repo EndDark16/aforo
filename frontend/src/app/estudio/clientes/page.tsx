@@ -10,17 +10,10 @@ import {
   LoadingRows,
   PageHeader,
 } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
+import { ResponsiveTable } from "@/components/responsive-table";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useDebounced } from "@/hooks/use-debounced";
 import { usePaged } from "@/hooks/use-paged";
 import { useAuth } from "@/lib/auth";
@@ -70,52 +63,50 @@ export default function ClientsPage() {
         />
       ) : (
         <div className="rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nombre</TableHead>
-                <TableHead className="hidden md:table-cell">Correo</TableHead>
-                <TableHead className="hidden sm:table-cell">Celular</TableHead>
-                <TableHead>Estado</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {clients.items.map((c) => {
-                const blocked =
-                  c.blocked_until && new Date(c.blocked_until) > now;
-                return (
-                  <TableRow key={c.user_id}>
-                    <TableCell>
-                      <Link
-                        href={`/estudio/clientes/${c.user_id}`}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {c.full_name}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {c.email}
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {c.phone ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      {blocked && c.blocked_until ? (
-                        <Badge variant="destructive">
-                          Bloqueado hasta{" "}
-                          {formatShortDay(c.blocked_until, timezone)}
-                        </Badge>
-                      ) : c.active ? (
-                        <Badge variant="secondary">Activo</Badge>
-                      ) : (
-                        <Badge variant="outline">Inactivo</Badge>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <ResponsiveTable
+            label="Clientes"
+            rows={clients.items}
+            rowKey={(c) => c.user_id}
+            columns={[
+              {
+                header: "Nombre",
+                card: "title",
+                cell: (c) => (
+                  <Link
+                    href={`/estudio/clientes/${c.user_id}`}
+                    className="font-medium text-primary hover:underline"
+                  >
+                    {c.full_name}
+                  </Link>
+                ),
+              },
+              {
+                header: "Correo",
+                className: "hidden md:table-cell",
+                cell: (c) => c.email,
+              },
+              {
+                header: "Celular",
+                className: "hidden sm:table-cell",
+                cell: (c) => c.phone ?? "—",
+              },
+              {
+                header: "Estado",
+                card: "value",
+                cell: (c) =>
+                  c.blocked_until && new Date(c.blocked_until) > now ? (
+                    <StatusBadge kind="member" status="blocked">
+                      Bloqueado hasta{" "}
+                      {formatShortDay(c.blocked_until, timezone)}
+                    </StatusBadge>
+                  ) : c.active ? (
+                    <StatusBadge kind="member" status="active" />
+                  ) : (
+                    <StatusBadge kind="member" status="inactive" />
+                  ),
+              },
+            ]}
+          />
         </div>
       )}
       {clients.hasNextPage ? (

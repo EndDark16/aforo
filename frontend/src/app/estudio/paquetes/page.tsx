@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
+import { StatusBadge } from "@/components/status-badge";
 import { OwnerOnly } from "@/components/staff/owner-only";
 import {
   EmptyState,
@@ -11,7 +12,6 @@ import {
   LoadingRows,
   PageHeader,
 } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -191,11 +191,10 @@ function Packages() {
             <CardContent className="space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <p className="font-semibold">{p.name}</p>
-                {p.active ? (
-                  <Badge>Activo</Badge>
-                ) : (
-                  <Badge variant="outline">Inactivo</Badge>
-                )}
+                <StatusBadge
+                  kind="package"
+                  status={p.active ? "active" : "inactive"}
+                />
               </div>
               <p className="text-2xl font-semibold tabular-nums">
                 {formatCOP(p.price_cop)}

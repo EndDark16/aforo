@@ -4,8 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, MapPin, UserRound, Users } from "lucide-react";
 import { useMemo } from "react";
 
+import { StatusBadge } from "@/components/status-badge";
 import { Countdown } from "@/components/client/countdown";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -218,15 +218,23 @@ export function SessionDialog({ session, onClose }: Props) {
             <dt className="sr-only">Estado</dt>
             <dd className="flex flex-wrap gap-1">
               {cancelled ? (
-                <Badge variant="destructive">Cancelada por el estudio</Badge>
+                <StatusBadge kind="booking" status="cancelled_by_studio" />
               ) : null}
-              {confirmed ? <Badge>Tienes reserva</Badge> : null}
+              {confirmed ? (
+                <StatusBadge kind="session" status="booked">
+                  Tienes reserva
+                </StatusBadge>
+              ) : null}
               {waiting ? (
-                <Badge variant="secondary">
+                <StatusBadge kind="waitlist" status="waiting">
                   En espera · puesto {session.my_waitlist_position}
-                </Badge>
+                </StatusBadge>
               ) : null}
-              {offered ? <Badge>¡Tienes un cupo ofrecido!</Badge> : null}
+              {offered ? (
+                <StatusBadge kind="waitlist" status="offered">
+                  ¡Tienes un cupo ofrecido!
+                </StatusBadge>
+              ) : null}
               {!cancelled && !confirmed && !waiting && !offered ? (
                 <span className="text-muted-foreground">Sin reserva</span>
               ) : null}

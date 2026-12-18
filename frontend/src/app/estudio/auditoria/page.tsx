@@ -1,5 +1,6 @@
 "use client";
 
+import { ResponsiveTable } from "@/components/responsive-table";
 import { OwnerOnly } from "@/components/staff/owner-only";
 import {
   EmptyState,
@@ -8,14 +9,6 @@ import {
   PageHeader,
 } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { usePaged } from "@/hooks/use-paged";
 import { useAuth } from "@/lib/auth";
 import { capitalize, formatDateTime } from "@/lib/format";
@@ -79,34 +72,39 @@ function Audit() {
         <EmptyState title="Sin registros todavía." />
       ) : (
         <div className="rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Acción</TableHead>
-                <TableHead>Quién</TableHead>
-                <TableHead className="hidden lg:table-cell">Cambio</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {audit.items.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell className="whitespace-nowrap">
-                    {capitalize(formatDateTime(e.created_at, timezone))}
-                  </TableCell>
-                  <TableCell>{ACTIONS[e.action] ?? e.action}</TableCell>
-                  <TableCell>{e.actor_name ?? "Sistema"}</TableCell>
-                  <TableCell
-                    className="hidden max-w-md truncate text-xs text-muted-foreground lg:table-cell"
-                    title={summarize(e.after)}
-                  >
+          <ResponsiveTable
+            label="Registro de auditoría"
+            rows={audit.items}
+            rowKey={(e) => e.id}
+            columns={[
+              {
+                header: "Fecha",
+                className: "whitespace-nowrap",
+                cell: (e) => capitalize(formatDateTime(e.created_at, timezone)),
+              },
+              {
+                header: "Acción",
+                card: "title",
+                cell: (e) => ACTIONS[e.action] ?? e.action,
+              },
+              {
+                header: "Quién",
+                cell: (e) => e.actor_name ?? "Sistema",
+              },
+              {
+                header: "Cambio",
+                className:
+                  "hidden max-w-md truncate text-xs text-muted-foreground lg:table-cell",
+                card: "hidden",
+                cell: (e) => (
+                  <span title={summarize(e.after)}>
                     {e.before ? `${summarize(e.before)} → ` : ""}
                     {summarize(e.after)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </span>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
       {audit.hasNextPage ? (

@@ -5,20 +5,15 @@ import { ArrowLeft, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+import { StatusBadge } from "@/components/status-badge";
 import { ErrorState, LoadingRows, PageHeader } from "@/components/states";
 import { SellDialog } from "@/components/staff/sell-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import {
-  BOOKING_STATUS,
-  capitalize,
-  formatDateTime,
-  formatShortDay,
-} from "@/lib/format";
+import { capitalize, formatDateTime, formatShortDay } from "@/lib/format";
 import { qk } from "@/lib/queries";
 import type { ClientDetail, MyBooking } from "@/lib/types";
 
@@ -33,9 +28,7 @@ function BookingList({ items, empty }: { items: MyBooking[]; empty: string }) {
           <span>
             {b.class_name} · {capitalize(formatDateTime(b.starts_at, timezone))}
           </span>
-          <Badge variant={b.status === "no_show" ? "destructive" : "secondary"}>
-            {BOOKING_STATUS[b.status] ?? b.status}
-          </Badge>
+          <StatusBadge kind="booking" status={b.status} />
         </li>
       ))}
     </ul>

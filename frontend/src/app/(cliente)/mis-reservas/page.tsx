@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { StatusBadge } from "@/components/status-badge";
 import { Countdown } from "@/components/client/countdown";
 import {
   EmptyState,
@@ -20,14 +21,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAction } from "@/hooks/use-action";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { BOOKING_STATUS, capitalize, formatDateTime } from "@/lib/format";
+import { capitalize, formatDateTime } from "@/lib/format";
 import { CLIENT_CHANGES, qk } from "@/lib/queries";
 import type {
   Booking,
@@ -66,11 +66,7 @@ function BookingRow({
             {booking.coach_name ? ` · ${booking.coach_name}` : ""}
           </p>
         </div>
-        <Badge
-          variant={booking.status === "confirmed" ? "default" : "secondary"}
-        >
-          {BOOKING_STATUS[booking.status] ?? booking.status}
-        </Badge>
+        <StatusBadge kind="booking" status={booking.status} />
         {onCancel ? (
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -129,7 +125,13 @@ function WaitlistRow({ entry }: { entry: MyWaitlist }) {
   });
   const busy = accept.isPending || decline.isPending;
   return (
-    <Card className={entry.status === "offered" ? "border-primary" : undefined}>
+    <Card
+      className={
+        entry.status === "offered"
+          ? "border-amber-300 dark:border-amber-700"
+          : undefined
+      }
+    >
       <CardContent className="flex flex-wrap items-center gap-3">
         <span
           className="h-10 w-1.5 rounded-full"
@@ -142,7 +144,7 @@ function WaitlistRow({ entry }: { entry: MyWaitlist }) {
             {capitalize(formatDateTime(entry.starts_at, timezone))}
           </p>
           {entry.status === "offered" && entry.offer_expires_at ? (
-            <p className="text-sm text-primary">
+            <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
               Cupo ofrecido · vence en{" "}
               <Countdown until={entry.offer_expires_at} />
             </p>
