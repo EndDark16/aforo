@@ -21,10 +21,12 @@ async def insert(
     after: Any,
 ) -> None:
     await uow.execute(
-        "INSERT INTO audit_log (studio_id, actor_id, action, entity, entity_id, before, after) "
-        "VALUES (:sid, :actor, :action, :entity, :eid, CAST(:before AS jsonb), CAST(:after AS jsonb))",
+        "INSERT INTO audit_log (studio_id, actor_id, action, entity, entity_id, before, after, created_at) "
+        "VALUES (:sid, :actor, :action, :entity, :eid, CAST(:before AS jsonb), CAST(:after AS jsonb), "
+        "coalesce(CAST(:at AS timestamptz), now()))",
         {
             "sid": uow.studio_id,
+            "at": uow.recorded_at,
             "actor": actor_id,
             "action": action,
             "entity": entity,

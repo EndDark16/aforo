@@ -13,7 +13,7 @@ from sqlalchemy import text
 from app.core.clock import FrozenClock
 from app.core.db import Database
 from app.modules.demo import service as demo
-from app.modules.demo.domain import DEMO_SLUG
+from app.modules.demo.domain import CLIENTS, DEMO_SLUG
 from app.modules.demo.service import RESET_LOCK_KEY
 from app.modules.studios import service as studios
 from scripts.admin import verify_ledger
@@ -107,10 +107,56 @@ async def test_demo_seed_is_consistent_and_idempotent(db: Database, settings: An
             "(SELECT count(*) FROM outbox_events WHERE processed_at IS NOT NULL) AS settled",
             {"now": T0},
         )
-    assert (counts.clients, counts.coaches, counts.packages, counts.types) == (24, 2, 3, 4)
+    assert (counts.clients, counts.coaches, counts.packages, counts.types) == (len(CLIENTS), 2, 3, 4)
     assert counts.full >= 1 and counts.offers == 1 and counts.no_shows > 0
     # Months of history are settled without e-mails; only today's activity reaches the demo inbox.
     assert counts.settled > 5 * counts.pending > 0
+
+
+async def test_demo_history_looks_like_a_real_studio(db: Database, demo_seeded: None) -> None:
+    """C3: six months of activity at believable hours, today's classes booked, and a few clients to follow up."""
+    async with db.tenant(None) as uow:
+        ref = await studios.find_by_slug(uow, DEMO_SLUG)
+    assert ref is not None
+    local = "AT TIME ZONE 'America/Bogota'"
+    async with db.tenant(ref.id) as uow:
+        row = await uow.one(
+            "SELECT "
+            f" (SELECT count(*) FROM purchases WHERE extract(hour FROM created_at {local}) NOT BETWEEN 6 AND 20) "
+            "   AS sales_off_hours, "
+            f" (SELECT count(*) FROM bookings WHERE extract(hour FROM created_at {local}) NOT BETWEEN 6 AND 21) "
+            "   AS bookings_off_hours, "
+            " (SELECT count(*) FROM bookings b JOIN class_sessions s ON s.id = b.session_id "
+            "   WHERE s.starts_at - b.created_at < interval '1 hour' "
+            "      OR s.starts_at - b.created_at > interval '7 days') AS bookings_off_window, "
+            " (SELECT count(*) FROM bookings b JOIN credit_lots l ON l.id = b.lot_id "
+            "   WHERE l.created_at > b.created_at) AS credits_used_before_sold, "
+            " (SELECT count(*) FROM studio_members m WHERE "
+            "   EXISTS (SELECT 1 FROM bookings b WHERE b.client_id = m.user_id AND b.created_at < m.created_at) OR "
+            "   EXISTS (SELECT 1 FROM purchases p WHERE p.client_id = m.user_id AND p.created_at < m.created_at)) "
+            "   AS active_before_joining, "
+            f" (SELECT count(DISTINCT to_char(created_at {local}, 'YYYY-MM')) FROM purchases) AS sales_months, "
+            " (SELECT count(*) FROM audit_log WHERE created_at > :now) AS audit_in_future, "
+            " (SELECT count(*) FROM class_sessions WHERE starts_at >= :day AND starts_at < :day + interval '1 day' "
+            "   AND status <> 'cancelled') AS today_classes, "
+            " (SELECT count(*) FROM class_sessions WHERE starts_at >= :day AND starts_at < :day + interval '1 day' "
+            "   AND status <> 'cancelled' AND booked_count = 0) AS today_empty, "
+            " (SELECT count(DISTINCT client_id) FROM credit_lots WHERE remaining > 0 AND expires_at > :now "
+            "   AND expires_at <= :now + interval '7 days') AS expiring_soon, "
+            " (SELECT count(*) FROM studio_members WHERE blocked_until > :now) AS blocked",
+            {"now": T0, "day": datetime(2026, 3, 2, 5, 0, tzinfo=T0.tzinfo)},
+        )
+        summary = await uow.one(
+            "SELECT avg(least(booked_count::numeric / capacity, 1)) AS occupancy FROM class_sessions "
+            "WHERE starts_at >= :since AND starts_at < :now",
+            {"since": T0 - timedelta(days=30), "now": T0},
+        )
+    assert (row.sales_off_hours, row.bookings_off_hours, row.bookings_off_window) == (0, 0, 0)
+    assert (row.credits_used_before_sold, row.active_before_joining, row.audit_in_future) == (0, 0, 0)
+    assert row.sales_months >= 6
+    assert row.today_classes == 5 and row.today_empty == 0  # Monday: five classes, all with people
+    assert row.expiring_soon >= 3 and row.blocked >= 1
+    assert 0.3 < summary.occupancy < 0.9
 
 
 async def test_demo_login_roles_and_reset(client: httpx.AsyncClient, db: Database, demo_seeded: None, app: Any) -> None:

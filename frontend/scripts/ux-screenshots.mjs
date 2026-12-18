@@ -111,6 +111,7 @@ for (const viewport of VIEWPORTS) {
       hasTouch: viewport.hasTouch,
       deviceScaleFactor: 1,
       locale: "es-CO",
+      reducedMotion: "reduce",
       timezoneId: "America/Bogota",
     });
     const token = role.demo ? await demoLogin(context, role.demo) : null;

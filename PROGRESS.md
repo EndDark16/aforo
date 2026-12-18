@@ -13,8 +13,8 @@ v1.0.0 is published and running in production.
 | Group | Findings | Status | PR |
 | --- | --- | --- | --- |
 | 1 | C2: E2E isolated in `e2e-smoke` | Done | #34 |
-| 2 | C1: calendar opens on today | In review | — |
-| 3 | C3: realistic six-month seed | Pending | — |
+| 2 | C1: calendar opens on today | Done | #36 |
+| 3 | C3: realistic six-month seed | In review | — |
 | 4 | C4, C5: StatusBadge, mobile card tables | Pending | — |
 | 5 | I1–I6 | Pending | — |
 | 6 | I7–I12 | Pending | — |
@@ -38,6 +38,16 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   client can no longer book (ended, started or closed) are collapsed under "Ver clases anteriores";
   their own bookings and waitlist places stay visible until the class ends. Staff calendars are
   unchanged.
+- **C3.** The demo covers six months and 66 clients with their own habits: usual hours, classes per
+  week, preferred package, join date, and for a few the date they stopped coming. The first five
+  months are simulated in memory and written in bulk (purchases, credit lots, bookings, ledger and
+  closed classes, mirroring exactly what the services write). The last month, today and the open
+  booking window are replayed as a timeline through the real use cases, so a reset costs about the
+  same as before. Sales happen at the front desk (6:00 a. m. to 9:00 p. m.), only when a client runs
+  out of credits. Bookings are made 1 hour to 7 days ahead, between 6:00 a. m. and 10:00 p. m.
+  Members, users and audit rows carry the simulated dates, through a clock-aware database view the
+  seed uses. Three new clients bought a package and barely came, so their credits expire this week.
+  One regular keeps missing evening classes and ends up blocked.
 
 ## Releases
 | Version | Status | Content |

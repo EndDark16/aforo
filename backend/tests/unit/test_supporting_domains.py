@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import random
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from enum import Enum
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -25,7 +27,19 @@ from app.core.security import (
 )
 from app.core.sqlscript import split_sql
 from app.modules.audit.domain import diff, to_jsonable
-from app.modules.demo.domain import CLIENTS, class_for_slot, demo_email_for
+from app.modules.demo.domain import (
+    BOOKING_HOURS,
+    CLIENTS,
+    MAX_LEAD,
+    MIN_LEAD,
+    RECEPTION_HOURS,
+    booking_moment,
+    build_profiles,
+    class_for_slot,
+    demo_email_for,
+    latest_within,
+    sale_moment,
+)
 from app.modules.identity.domain import RefreshOutcome, normalize_email, refresh_outcome, validate_password
 from app.modules.jobs.domain import JobName, check_secret, parse_job
 from app.modules.notifications.domain import format_cop, format_local, render
@@ -192,9 +206,9 @@ def test_jobs_names_and_secret() -> None:
 
 
 def test_demo_data_is_fictitious_and_deterministic() -> None:
-    assert len(CLIENTS) == 24
+    assert len(CLIENTS) >= 60
     assert all(c.email.endswith("@example.com") for c in CLIENTS)
-    assert len({c.email for c in CLIENTS}) == 24
+    assert len({c.email for c in CLIENTS}) == len(CLIENTS)
     assert demo_email_for("client") == CLIENTS[0].email
     assert demo_email_for("owner") != demo_email_for("coach")
     assert {class_for_slot(0, i) for i in range(4)} == {0, 1, 2, 3}
@@ -283,3 +297,35 @@ def test_database_url_conversion_for_asyncpg() -> None:
     assert args == {"ssl": "require"}
     url, args = to_asyncpg_url("postgres://u:p@localhost:5433/db")
     assert url.startswith("postgresql+asyncpg://") and args == {}
+
+
+def test_demo_client_habits_are_deterministic_and_varied() -> None:
+    profiles = build_profiles()
+    assert profiles == build_profiles()
+    kinds = [p.kind for p in profiles]
+    assert kinds.count("demo") == 1 and kinds[0] == "demo"
+    assert kinds.count("expiring") == 3 and kinds.count("blocked") == 1
+    assert profiles[1].kind == "regular" and profiles[1].left_days_ago is None  # second E2E client
+    assert all(p.left_days_ago is None or p.left_days_ago < p.joined_days_ago for p in profiles)
+    assert len({p.joined_days_ago for p in profiles}) > 20  # people joined over the months
+
+
+def test_demo_moments_fall_in_opening_hours() -> None:
+    tz = ZoneInfo("America/Bogota")
+    rng = random.Random(7)
+    late = datetime(2026, 3, 2, 23, 30, tzinfo=tz)
+    assert latest_within(late, tz, RECEPTION_HOURS) == datetime(2026, 3, 2, 20, 50, tzinfo=tz)
+    early = datetime(2026, 3, 3, 3, 0, tzinfo=tz)
+    assert latest_within(early, tz, RECEPTION_HOURS) == datetime(2026, 3, 2, 20, 50, tzinfo=tz)
+    starts = datetime(2026, 3, 9, 6, 0, tzinfo=tz)
+    floor = starts - timedelta(days=30)
+    for _ in range(300):
+        booked = booking_moment(starts, not_before=floor, not_after=starts, tz=tz, rng=rng)
+        assert booked is not None
+        assert MIN_LEAD <= starts - booked <= MAX_LEAD
+        assert BOOKING_HOURS[0] <= booked.astimezone(tz).hour < BOOKING_HOURS[1]
+        sold = sale_moment(booked, not_before=floor, tz=tz, rng=rng)
+        assert floor <= sold < booked
+        assert RECEPTION_HOURS[0] <= sold.astimezone(tz).hour < RECEPTION_HOURS[1]
+    # Booking closes an hour before class: nothing fits in a window that ends sooner.
+    assert booking_moment(starts, not_before=starts - timedelta(minutes=30), not_after=starts, tz=tz, rng=rng) is None

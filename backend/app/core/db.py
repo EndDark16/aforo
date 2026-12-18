@@ -12,13 +12,17 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
-from typing import Any
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import text
 from sqlalchemy.engine import Result, Row
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from app.core.config import Settings, to_asyncpg_url
+
+if TYPE_CHECKING:
+    from app.core.clock import Clock
 
 
 def _json_serializer(value: Any) -> str:
@@ -47,10 +51,12 @@ def sqlstate(exc: BaseException) -> str | None:
 class UnitOfWork:
     """A single database transaction bound to (at most) one studio."""
 
-    def __init__(self, conn: AsyncConnection, studio_id: uuid.UUID | None) -> None:
+    def __init__(self, conn: AsyncConnection, studio_id: uuid.UUID | None, recorded_at: datetime | None = None) -> None:
         self.conn = conn
         self.studio_id = studio_id
         self.emitted_events = 0
+        # When set, audit rows carry this time instead of the database clock (demo history).
+        self.recorded_at = recorded_at
 
     async def execute(self, sql: str, params: Mapping[str, Any] | None = None) -> Result[Any]:
         return await self.conn.execute(text(sql), dict(params or {}))
@@ -97,6 +103,14 @@ class Database:
             json_serializer=_json_serializer,
         )
         self.outbox_signal = asyncio.Event()
+        self.clock: Clock | None = None
+
+    def with_clock(self, clock: Clock) -> Database:
+        """The same engine, but audit rows record ``clock.now()``: the demo seed replays the past."""
+        view = object.__new__(Database)
+        view.__dict__.update(self.__dict__)
+        view.clock = clock
+        return view
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Database:
@@ -106,7 +120,7 @@ class Database:
     async def tenant(self, studio_id: uuid.UUID | None) -> AsyncIterator[UnitOfWork]:
         """Open one transaction; commit on success, roll back on any exception."""
         async with self.engine.begin() as conn:
-            uow = UnitOfWork(conn, None)
+            uow = UnitOfWork(conn, None, self.clock.now() if self.clock is not None else None)
             if studio_id is not None:
                 await uow.set_studio(studio_id)
             yield uow
