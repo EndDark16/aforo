@@ -16,6 +16,11 @@ class JobName(StrEnum):
     CREDIT_EXPIRY_REMINDERS = "credit-expiry-reminders"
     PURGE_IDEMPOTENCY = "purge-idempotency"
     RESET_DEMO = "reset-demo"
+    PURGE_E2E_SMOKE = "purge-e2e-smoke"
+
+
+# Throwaway tenant used by the production end-to-end run; it never shares data with the demo.
+E2E_SMOKE_SLUG = "e2e-smoke"
 
 
 IDEMPOTENCY_TTL = timedelta(hours=24)

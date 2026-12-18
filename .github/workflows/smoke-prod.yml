@@ -1,7 +1,8 @@
 name: smoke-prod
 
 # After each deploy from main, wait until Render serves the pushed commit, then check the live API
-# and web app. Also runs daily and on demand.
+# and web app. Also runs daily and on demand. Every check works in the throwaway studio `e2e-smoke`
+# and proves at the end that the public demo `pulso-demo` got no new data.
 on:
   push:
     branches: [main]
@@ -22,6 +23,7 @@ jobs:
     env:
       API_BASE_URL: ${{ secrets.API_BASE_URL }}
       WEB_BASE_URL: ${{ secrets.WEB_BASE_URL }}
+      JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
     steps:
       - name: Skip until production exists
         if: env.API_BASE_URL == ''
@@ -51,3 +53,26 @@ jobs:
         run: |
           curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS -o /dev/null "$WEB_BASE_URL/"
           curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS "$WEB_BASE_URL/api/health" | jq -e '.status == "ok"'
+      - uses: actions/setup-node@v5
+        if: env.API_BASE_URL != '' && env.WEB_BASE_URL != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Playwright walk of the three roles in production (e2e-smoke studio)
+        if: env.API_BASE_URL != '' && env.WEB_BASE_URL != ''
+        working-directory: frontend
+        env:
+          CI: "true"
+          E2E_BASE_URL: ${{ secrets.WEB_BASE_URL }}
+          E2E_API_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: playwright-report-production
+          path: frontend/playwright-report
+          retention-days: 7

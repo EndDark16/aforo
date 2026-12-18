@@ -40,3 +40,14 @@ async def recent_runs(uow: UnitOfWork, limit: int) -> list[dict[str, object]]:
         {"limit": limit},
     )
     return [dict(r._mapping) for r in rows]
+
+
+async def purge_studio(uow: UnitOfWork, slug: str) -> int:
+    """SECURITY DEFINER purge; the function itself refuses any slug but the demo and E2E ones."""
+    value = await uow.scalar("SELECT app_purge_studio(:slug)", {"slug": slug})
+    return int(value)
+
+
+async def demo_activity(uow: UnitOfWork, since: datetime) -> dict[str, int]:
+    rows = await uow.all("SELECT kind, n FROM app_demo_activity(:since)", {"since": since})
+    return {r.kind: int(r.n) for r in rows}

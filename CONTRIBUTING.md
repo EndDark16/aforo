@@ -175,10 +175,17 @@ These secrets enable:
 
 ### 5. Verify production
 
+`smoke-prod` does this after every deploy. By hand, with `JOBS_SECRET` in the environment:
+
 ```powershell
 cd backend; uv run python -m scripts.smoke https://<service>.onrender.com
-cd frontend; $env:E2E_BASE_URL="https://<project>.vercel.app"; npx playwright test e2e/client.spec.ts
+cd frontend; $env:E2E_BASE_URL="https://<project>.vercel.app"; $env:E2E_API_URL="https://<service>.onrender.com"; npx playwright test
 ```
+
+Both work only in the throwaway studio `e2e-smoke`: they create it, walk the three roles through
+it and wipe it (`POST /internal/jobs/purge-e2e-smoke`). Against a deployed URL Playwright runs only
+that suite; the demo-based specs run against the local Compose stack. Each run ends by asking
+`GET /internal/demo-activity` whether anyone created data in `pulso-demo` meanwhile, and fails if so.
 
 With `MIGRATIONS_DATABASE_URL` pointing at Neon, `uv run python -m scripts.admin verify-ledger`
 must print `Ledger OK`. The `job_runs` table should show `succeeded` runs.

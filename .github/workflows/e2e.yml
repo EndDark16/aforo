@@ -48,6 +48,15 @@ jobs:
           API_URL: http://localhost:8000
           E2E_API_URL: http://localhost:8000
         run: npm run e2e
+      - name: Production walk in the e2e-smoke studio (the same suite smoke-prod runs after a deploy)
+        working-directory: frontend
+        env:
+          CI: "true"
+          API_URL: http://localhost:8000
+          E2E_API_URL: http://localhost:8000
+          E2E_SMOKE: "1"
+          JOBS_SECRET: local-jobs-secret-0123456789
+        run: npm run e2e
       - name: Ledger is still consistent after the browser tests
         run: docker compose exec -T api python -m scripts.admin verify-ledger
       - uses: actions/upload-artifact@v5

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+import uuid
+from datetime import datetime, timedelta
 from typing import Any
 
 import httpx
@@ -163,3 +164,64 @@ async def test_demo_purge_never_touches_other_studios(
     await helpers.sell(client, studio, person)
     await demo.reset(db, clock=FrozenClock(T0), secret="x" * 40)
     assert (await client.get("/v1/me/credits", headers=person.headers)).json()["available"] == 8
+
+
+async def test_purge_e2e_smoke_removes_only_that_studio(client: httpx.AsyncClient, db: Database) -> None:
+    """The production E2E run creates `e2e-smoke`, uses it and wipes it, never touching others."""
+    other = await helpers.ready_studio(client)
+    smoke = await helpers.register_studio(client, slug="e2e-smoke")
+    customer = await helpers.register_client(client, smoke)
+    await helpers.package(client, smoke)
+    jobs = {"X-Jobs-Secret": TEST_JOBS_SECRET}
+    first = await client.post("/internal/jobs/purge-e2e-smoke", headers=jobs)
+    assert first.status_code == 200 and first.json()["items"] == 1
+    async with db.tenant(None) as uow:
+        assert await studios.find_by_slug(uow, "e2e-smoke") is None
+        assert await studios.find_by_slug(uow, other.slug) is not None
+        assert await uow.scalar("SELECT count(*) FROM users WHERE id = :id", {"id": customer.user_id}) == 0
+    again = await client.post("/internal/jobs/purge-e2e-smoke", headers=jobs)
+    assert again.status_code == 200 and again.json()["items"] == 0
+
+
+async def test_purge_function_refuses_real_studios(client: httpx.AsyncClient, db: Database) -> None:
+    studio = await helpers.ready_studio(client)
+    with pytest.raises(Exception, match="refusing to purge"):
+        async with db.tenant(None) as uow:
+            await uow.scalar("SELECT app_purge_studio(:slug)", {"slug": studio.slug})
+    async with db.tenant(None) as uow:
+        assert await studios.find_by_slug(uow, studio.slug) is not None
+
+
+async def test_demo_activity_counts_what_people_create(
+    client: httpx.AsyncClient, db: Database, demo_seeded: None, clock: FrozenClock
+) -> None:
+    jobs = {"X-Jobs-Secret": TEST_JOBS_SECRET}
+    since = (T0 - timedelta(minutes=1)).isoformat()
+    assert (await client.get("/internal/demo-activity", params={"since": since})).status_code == 401
+    before = (await client.get("/internal/demo-activity", params={"since": since}, headers=jobs)).json()
+    assert set(before) >= {"studio_recreated", "members", "purchases", "bookings", "audit_by_people"}
+    login = await client.post("/v1/demo/login", json={"role": "client"})
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    clock.advance(minutes=1)
+    calendar = await client.get(
+        "/v1/sessions",
+        params={"from": (T0 + timedelta(days=1)).isoformat(), "to": (T0 + timedelta(days=6)).isoformat()},
+        headers=headers,
+    )
+    now = clock.now()
+    free = next(
+        s
+        for s in calendar.json()
+        if s["spots_left"] > 0
+        and s["my_booking_id"] is None
+        and s["my_waitlist_id"] is None
+        and (s["booking_opens_at"] is None or datetime.fromisoformat(s["booking_opens_at"]) <= now)
+    )
+    booked = await client.post(
+        "/v1/bookings", json={"session_id": free["id"]}, headers={**headers, "Idempotency-Key": str(uuid.uuid4())}
+    )
+    assert booked.status_code == 201, booked.text
+    after = (await client.get("/internal/demo-activity", params={"since": since}, headers=jobs)).json()
+    assert after["bookings"] == before["bookings"] + 1
+    assert after["refresh_tokens"] == before["refresh_tokens"] + 1
+    assert after["idempotency_keys"] == before["idempotency_keys"] + 1

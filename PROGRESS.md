@@ -1,11 +1,38 @@
 # Aforo — Progress
 
 ## Current phase
-MVP complete: v1.0.0 published and running in production.
+v1.1.0 (UX audit, `docs/ux/AUDIT.md`): fixing the audit findings in document order, one PR per
+group: C2 → C1 → C3 → C4/C5 → I1–I6 → I7–I12 → I13–I17 → P1–P7 → quality gates → release.
+v1.0.0 is published and running in production.
 
 - Web: https://aforo-reservas-one.vercel.app (Vercel)
 - API: https://aforo-api-5rzb.onrender.com (Render, free plan), docs at `/docs`
 - Database: Neon PostgreSQL 18.7
+
+## v1.1.0 progress
+| Group | Findings | Status | PR |
+| --- | --- | --- | --- |
+| 1 | C2: E2E isolated in `e2e-smoke` | In review | — |
+| 2 | C1: calendar opens on today | Pending | — |
+| 3 | C3: realistic six-month seed | Pending | — |
+| 4 | C4, C5: StatusBadge, mobile card tables | Pending | — |
+| 5 | I1–I6 | Pending | — |
+| 6 | I7–I12 | Pending | — |
+| 7 | I13–I17 | Pending | — |
+| 8 | P1–P7 | Pending | — |
+| 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Pending | — |
+
+Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/before/`, captured with
+`frontend/scripts/ux-screenshots.mjs` (demo logins only read data).
+
+### v1.1.0 decisions
+- **C2.** Production checks (`scripts.smoke` and the Playwright `smoke-*` projects) work only in the
+  studio `e2e-smoke`, which they create and wipe each run. The wipe is a SECURITY DEFINER function
+  that refuses any slug but `pulso-demo` and `e2e-smoke`. `GET /internal/demo-activity` (jobs secret)
+  counts the rows people created in `pulso-demo` since a moment; both checks fail if it is not zero.
+  Against a deployed URL Playwright only runs the smoke projects; the demo-based specs stay on the
+  local Compose stack. To respect the production limit of 10 sign-ins per minute, the desktop walk
+  signs in through the form and the mobile walk resumes those sessions.
 
 ## Releases
 | Version | Status | Content |
