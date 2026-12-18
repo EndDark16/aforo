@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/EndDark16/aforo/compare/v0.1.0...v0.2.0) (2026-12-18)
+
+
+### Features
+
+* web app for clients, coaches and owners ([#22](https://github.com/EndDark16/aforo/issues/22)) ([3dfc126](https://github.com/EndDark16/aforo/commit/3dfc126459c352aa1b588212e262ff4981d09760))
+
 ## 0.1.0 (2026-12-18)
 
 
