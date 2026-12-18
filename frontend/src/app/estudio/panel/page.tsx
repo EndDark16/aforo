@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WEEKDAYS, formatCOP, formatShortDay } from "@/lib/format";
@@ -168,6 +169,8 @@ function Dashboard() {
     queryKey: [...qk.reports, "occupancy"],
     queryFn: () => api<Occupancy>("/v1/reports/occupancy"),
   });
+  // Charts skip their entry animation for people who ask the system for less motion.
+  const calm = useMediaQuery("(prefers-reduced-motion: reduce)");
   const revenue = useQuery({
     queryKey: [...qk.reports, "revenue"],
     queryFn: () => api<Revenue>("/v1/reports/revenue"),
@@ -273,6 +276,7 @@ function Dashboard() {
                     name="Ingresos"
                     fill="var(--chart-1)"
                     radius={[4, 4, 0, 0]}
+                    isAnimationActive={!calm}
                   />
                 </BarChart>
               </ResponsiveContainer>

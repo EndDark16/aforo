@@ -6,45 +6,60 @@ every invariant the tests check also holds for the demo data.
 
 from __future__ import annotations
 
+import heapq
 import random
 import uuid
-from datetime import datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import datetime, time, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 
 from app.core.clock import Clock, FrozenClock
-from app.core.db import Database
+from app.core.db import Database, UnitOfWork
 from app.core.errors import AppError, not_found
 from app.core.logging import get_logger
 from app.core.security import Principal
 from app.modules.attendance import service as attendance
-from app.modules.attendance.domain import AttendanceMark
+from app.modules.attendance.domain import AttendanceMark, block_until_after_no_show, no_show_window_start
 from app.modules.bookings import service as bookings
 from app.modules.catalog import service as catalog
-from app.modules.catalog.schemas import ClassTypeIn, TemplateIn
+from app.modules.catalog.domain import MAX_GENERATE_WEEKS
+from app.modules.catalog.schemas import ClassTypeIn, SessionOut, TemplateIn
 from app.modules.credits import service as credits
+from app.modules.credits.domain import lot_expires_at
 from app.modules.credits.schemas import PackageIn, PurchaseIn
 from app.modules.demo import repository
 from app.modules.demo.domain import (
+    BOOKING_HOURS,
     CLASS_TYPES,
-    CLIENTS,
     COACHES,
     DEMO_PASSWORD,
     DEMO_SLUG,
     DEMO_STUDIO_NAME,
+    OPENED_DAYS_AGO,
     OWNER,
     PACKAGES,
+    RECENT_DAYS,
+    RECEPTION_HOURS,
     SLOTS,
     WEEKDAYS,
+    ClientProfile,
     DemoRole,
+    booking_moment,
+    build_profiles,
     class_for_slot,
     demo_email_for,
+    latest_within,
+    moment_between,
+    sale_moment,
 )
 from app.modules.identity import service as identity
 from app.modules.identity.schemas import CoachCreateIn, OwnerIn, RegisterClientIn, RegisterStudioIn
 from app.modules.identity.service import IssuedSession
 from app.modules.studios import service as studios
+from app.modules.studios.domain import StudioPolicies
 from app.modules.waitlist import service as waitlist
 
 log = get_logger(__name__)
@@ -52,24 +67,68 @@ log = get_logger(__name__)
 # Session-level advisory lock that serializes resets across requests and instances. A reset takes
 # minutes against a remote database; a second one purging the tenant mid-seed corrupted both.
 RESET_LOCK_KEY = 4_101_702_017
-HISTORY_DAYS = 28
 _TZ = ZoneInfo("America/Bogota")
 FUTURE_WEEKS = 2
+_POLICIES = StudioPolicies()
+_METHODS = ("cash", "transfer", "nequi", "nequi", "nequi", "other")
+
+
+@dataclass(slots=True)
+class _Lot:
+    id: uuid.UUID
+    granted: int
+    remaining: int
+    expires_at: datetime
+    created_at: datetime
+
+
+@dataclass(slots=True)
+class _Client:
+    """A demo client and what the bulk history knows about them."""
+
+    principal: Principal
+    profile: ClientProfile
+    joined_at: datetime
+    left_at: datetime | None
+    lots: list[_Lot] = field(default_factory=list)
+    no_shows: list[datetime] = field(default_factory=list)
+    blocked_until: datetime | None = None
+
+    @property
+    def user_id(self) -> uuid.UUID:
+        return self.principal.user_id
+
+    def comes_to(self, starts_at: datetime, hour: int, rng: random.Random) -> bool:
+        if starts_at <= self.joined_at or (self.left_at is not None and starts_at >= self.left_at):
+            return False
+        if hour not in self.profile.hours:
+            return False
+        weekly_slots = len(self.profile.hours) * len(WEEKDAYS)
+        return rng.random() < self.profile.weekly / weekly_slots
+
+
+def _local_moment(days_ago: int, now: datetime, hour: int, minute: int = 0) -> datetime:
+    day = now.astimezone(_TZ).date() - timedelta(days=days_ago)
+    return datetime.combine(day, time(hour, minute), _TZ)
 
 
 class _Seeder:
+    """Six months of history: five simulated in bulk (consistent ledger), the last one through the services."""
+
     def __init__(self, db: Database, now: datetime, secret: str) -> None:
-        self.db = db
         self.now = now
         self.clock = FrozenClock(now)
+        # Audit rows written through this view carry the simulated time, not the database clock.
+        self.db = db.with_clock(self.clock)
         self.secret = secret
         self.rng = random.Random(2026)
+        self.opened = _local_moment(OPENED_DAYS_AGO, now, 7)
+        self.boundary = _local_moment(RECENT_DAYS, now, 0)
         self.studio_id = uuid.UUID(int=0)
         self.owner: Principal | None = None
         self.coach_ids: list[uuid.UUID] = []
-        self.clients: list[Principal] = []
+        self.clients: list[_Client] = []
         self.package_ids: list[uuid.UUID] = []
-        self.blocked: set[uuid.UUID] = set()
 
     # ------------------------------------------------------------ helpers
 
@@ -78,38 +137,54 @@ class _Seeder:
             raise RuntimeError("create_tenant() must run first")
         return self.owner
 
-    async def _balance(self, client: Principal, at: datetime) -> int:
+    def _at(self, at: datetime) -> FrozenClock:
+        self.clock.set(at)
+        return self.clock
+
+    def _seller(self) -> Principal:
+        if self.rng.random() < 0.55:
+            return self._owner()
+        return Principal(user_id=self.rng.choice(self.coach_ids), studio_id=self.studio_id, role="coach")
+
+    def _package_for(self, client: _Client) -> int:
+        if client.profile.kind != "regular" or self.rng.random() > 0.15:
+            return client.profile.package_index
+        return self.rng.randrange(len(PACKAGES))
+
+    async def _balance(self, client: _Client, at: datetime) -> int:
         async with self.db.tenant(self.studio_id) as uow:
             return await credits.live_balance(uow, client.user_id, at)
 
-    async def _sell(self, client: Principal, at: datetime, package_index: int | None = None) -> None:
-        index = self.rng.choice((0, 1, 1, 2)) if package_index is None else package_index
-        seller = (
-            self._owner()
-            if self.rng.random() < 0.5
-            else Principal(user_id=self.rng.choice(self.coach_ids), studio_id=self.studio_id, role="coach")
+    async def _sell(self, client: _Client, at: datetime, package_index: int | None = None) -> None:
+        index = self._package_for(client) if package_index is None else package_index
+        purchase = PurchaseIn(
+            client_id=client.user_id, package_id=self.package_ids[index], method=self.rng.choice(_METHODS)
         )
-        method = self.rng.choice(("cash", "transfer", "nequi", "nequi", "other"))
+        self._at(at)
         async with self.db.tenant(self.studio_id) as uow:
-            await credits.purchase_in_uow(
-                uow, seller, PurchaseIn(client_id=client.user_id, package_id=self.package_ids[index], method=method), at
-            )
+            await credits.purchase_in_uow(uow, self._seller(), purchase, at)
 
-    async def _book(self, client: Principal, session_id: uuid.UUID, at: datetime) -> uuid.UUID | None:
+    async def _book(self, client: _Client, session_id: uuid.UUID, at: datetime) -> uuid.UUID | None:
         if await self._balance(client, at) == 0:
-            await self._sell(client, at - timedelta(minutes=5))
+            sale_at = sale_moment(at, not_before=max(client.joined_at, self.boundary), tz=_TZ, rng=self.rng)
+            await self._sell(client, sale_at)
+        self._at(at)
         try:
             async with self.db.tenant(self.studio_id) as uow:
-                out = await bookings.book_in_uow(uow, client, session_id, at)
+                out = await bookings.book_in_uow(uow, client.principal, session_id, at)
         except AppError as exc:
             log.debug("demo.book_skipped", code=exc.code)
             return None  # full, blocked or out of window: exactly what a real client would hit
         return out.id
 
-    # ------------------------------------------------------------ steps
+    def _booking_at(self, client: _Client, starts_at: datetime, not_before: datetime) -> datetime | None:
+        return booking_moment(
+            starts_at, not_before=max(client.joined_at, not_before), not_after=starts_at, tz=_TZ, rng=self.rng
+        )
+
+    # ------------------------------------------------------------ tenant and catalog
 
     async def create_tenant(self) -> None:
-        self.clock.set(self.now - timedelta(days=HISTORY_DAYS + 3))
         issued = await identity.register_studio(
             self.db,
             RegisterStudioIn(
@@ -119,18 +194,26 @@ class _Seeder:
                 owner=OwnerIn(full_name=OWNER.full_name, email=OWNER.email, password=DEMO_PASSWORD, phone=OWNER.phone),
             ),
             secret=self.secret,
-            clock=self.clock,
+            clock=self._at(self.opened),
         )
         self.studio_id = issued.body.studio.id
         self.owner = Principal(user_id=issued.body.user.id, studio_id=self.studio_id, role="owner")
-        for coach in COACHES:
+        joined: list[tuple[uuid.UUID, datetime]] = [(self.owner.user_id, self.opened)]
+        for n, coach in enumerate(COACHES):
+            at = self.opened + timedelta(minutes=20 * (n + 1))
+            self._at(at)
             created = await identity.create_coach(
                 self.db, self.owner, CoachCreateIn(full_name=coach.full_name, email=coach.email, phone=coach.phone)
             )
             async with self.db.tenant(self.studio_id) as uow:
                 await identity.set_password(uow, created.coach.user_id, DEMO_PASSWORD)
             self.coach_ids.append(created.coach.user_id)
-        for person in CLIENTS:
+            joined.append((created.coach.user_id, at))
+        for profile in build_profiles():
+            hour = self.rng.randint(RECEPTION_HOURS[0] + 1, RECEPTION_HOURS[1] - 2)
+            joined_at = _local_moment(profile.joined_days_ago, self.now, hour, self.rng.randint(0, 59))
+            left_at = None if profile.left_days_ago is None else _local_moment(profile.left_days_ago, self.now, 23)
+            person = profile.person
             issued = await identity.register_client(
                 self.db,
                 RegisterClientIn(
@@ -142,15 +225,19 @@ class _Seeder:
                     accept_privacy=True,
                 ),
                 secret=self.secret,
-                clock=self.clock,
+                clock=self._at(joined_at),
                 is_demo=True,
             )
-            self.clients.append(Principal(user_id=issued.body.user.id, studio_id=self.studio_id, role="client"))
+            principal = Principal(user_id=issued.body.user.id, studio_id=self.studio_id, role="client")
+            self.clients.append(_Client(principal, profile, joined_at, left_at))
+            joined.append((principal.user_id, joined_at))
         async with self.db.tenant(self.studio_id) as uow:
             await repository.mark_members_demo(uow)
+            await repository.set_joined_at(uow, joined)
 
     async def create_catalog(self) -> None:
         owner = self._owner()
+        self._at(self.opened + timedelta(hours=1))
         type_ids = []
         for spec in CLASS_TYPES:
             out = await catalog.create_type(
@@ -182,118 +269,389 @@ class _Seeder:
                 self.db, owner, PackageIn(name=name, credits=credit_count, validity_days=validity, price_cop=price)
             )
             self.package_ids.append(pkg.id)
+        total_weeks = OPENED_DAYS_AGO // 7 + 1 + FUTURE_WEEKS
         async with self.db.tenant(self.studio_id) as uow:
-            await catalog.generate_in_uow(
-                uow,
-                weeks=(HISTORY_DAYS // 7) + FUTURE_WEEKS,
-                now=self.now,
-                from_day_offset=-HISTORY_DAYS,
-                include_past=True,
-            )
-
-    async def initial_sales(self) -> None:
-        start = self.now - timedelta(days=HISTORY_DAYS + 2)
-        for i, client in enumerate(self.clients):
-            await self._sell(client, start + timedelta(minutes=17 * i))
-
-    async def history(self) -> None:
-        owner = self._owner()
-        async with self.db.tenant(self.studio_id) as uow:
-            past = await catalog.list_session_outs(
-                uow, start=self.now - timedelta(days=HISTORY_DAYS + 1), end=self.now - timedelta(hours=3)
-            )
-        for session in past:
-            # Evening classes are popular; midday is quieter. That shapes the heat map.
-            hour = session.starts_at.astimezone(_TZ).hour
-            demand = {6: 0.75, 7: 0.7, 12: 0.45, 18: 0.95, 19: 0.85}.get(hour, 0.6)
-            wanted = min(len(self.clients), round(session.capacity * demand * self.rng.uniform(0.7, 1.25)))
-            chosen = self.rng.sample(self.clients, wanted)
-            booked: list[tuple[Principal, uuid.UUID]] = []
-            for client in chosen:
-                bid = await self._book(
-                    client, session.id, session.starts_at - timedelta(hours=self.rng.randint(20, 40))
+            for week in range(0, total_weeks, MAX_GENERATE_WEEKS):
+                await catalog.generate_in_uow(
+                    uow,
+                    weeks=min(MAX_GENERATE_WEEKS, total_weeks - week),
+                    now=self.now,
+                    from_day_offset=7 * week - OPENED_DAYS_AGO,
+                    include_past=True,
                 )
-                if bid is not None:
-                    booked.append((client, bid))
-            for client, bid in list(booked):
-                roll = self.rng.random()
-                if client.user_id == self.clients[0].user_id:
+
+    async def _sessions(self, start: datetime, end: datetime) -> list[SessionOut]:
+        async with self.db.tenant(self.studio_id) as uow:
+            return await catalog.list_session_outs(uow, start=start, end=end)
+
+    # ------------------------------------------------------------ months 1-5: bulk history
+
+    async def older_history(self) -> None:
+        """Simulate the first five months in memory and write them in a few bulk statements.
+
+        Each client books the classes at their usual hours, buys a package at the front desk when
+        they run out, sometimes cancels and now and then misses a class. Ledger rows mirror exactly
+        what the services write, so ``verify-ledger`` holds.
+        """
+        history = _BulkHistory(self.studio_id)
+        for session in await self._sessions(self.opened - timedelta(days=1), self.boundary):
+            self._simulate_session(history, session)
+        for client in self.clients:
+            for lot in client.lots:
+                if lot.remaining > 0 and lot.expires_at <= self.boundary:
+                    history.ledger(client.user_id, lot.id, -lot.remaining, "expire", lot.expires_at)
+                    lot.remaining = 0
+            history.lots_of(client.user_id, client.lots)
+        async with self.db.tenant(self.studio_id) as uow:
+            await history.write(uow)
+            await repository.set_blocked_until(
+                uow, [(c.user_id, c.blocked_until) for c in self.clients if c.blocked_until is not None]
+            )
+
+    def _live_lot(self, client: _Client, at: datetime) -> _Lot | None:
+        live = [lot for lot in client.lots if lot.remaining > 0 and lot.created_at <= at < lot.expires_at]
+        return min(live, key=lambda lot: (lot.expires_at, lot.created_at)) if live else None
+
+    def _bulk_sale(self, history: _BulkHistory, client: _Client, before: datetime) -> _Lot:
+        at = sale_moment(before, not_before=client.joined_at, tz=_TZ, rng=self.rng)
+        index = self._package_for(client)
+        _, credit_count, validity, price = PACKAGES[index]
+        lot = _Lot(uuid.uuid4(), credit_count, credit_count, lot_expires_at(at, validity, "America/Bogota"), at)
+        client.lots.append(lot)
+        history.purchase(client.user_id, self.package_ids[index], price, self.rng.choice(_METHODS), self._seller(), lot)
+        return lot
+
+    def _simulate_session(self, history: _BulkHistory, session: SessionOut) -> None:
+        hour = session.starts_at.astimezone(_TZ).hour
+        wanted = [c for c in self.clients if c.comes_to(session.starts_at, hour, self.rng)]
+        self.rng.shuffle(wanted)
+        seats = 0
+        coach = session.coach_id or self._owner().user_id
+        marked_at = session.ends_at + timedelta(minutes=self.rng.randint(2, 25))
+        for client in wanted:
+            if seats == session.capacity:
+                break
+            at = self._booking_at(client, session.starts_at, self.opened)
+            if at is None or (client.blocked_until is not None and client.blocked_until > at):
+                continue
+            lot = self._live_lot(client, at) or self._bulk_sale(history, client, at)
+            lot.remaining -= 1
+            booking_id = uuid.uuid4()
+            history.ledger(client.user_id, lot.id, -1, "booking", at, booking_id, client.user_id)
+            status, closed_at = self._outcome(client, session, at)
+            if status == "cancelled" and closed_at < lot.expires_at:
+                lot.remaining += 1
+                history.ledger(client.user_id, lot.id, 1, "refund", closed_at, booking_id, client.user_id)
+            elif status == "cancelled":  # the lot expired meanwhile: rule 5 keeps the credit gone
+                history.ledger(
+                    client.user_id, lot.id, 0, "refund_skipped_expired", closed_at, booking_id, client.user_id
+                )
+            elif status == "no_show":
+                history.ledger(client.user_id, lot.id, 0, "no_show", marked_at, booking_id, coach)
+                self._count_no_show(client, session.starts_at, marked_at)
+            if status in ("attended", "no_show"):
+                seats += 1
+                closed_at = marked_at
+            history.booking(booking_id, session.id, client.user_id, lot.id, status, at, closed_at)
+        history.completed(session.id, seats)
+
+    def _outcome(self, client: _Client, session: SessionOut, booked_at: datetime) -> tuple[str, datetime]:
+        if client.profile.kind == "demo":
+            return "attended", session.ends_at
+        roll = self.rng.random()
+        cutoff = session.starts_at - timedelta(hours=_POLICIES.cancel_cutoff_hours)
+        if roll < 0.07:
+            at = moment_between(booked_at + timedelta(minutes=10), cutoff, _TZ, BOOKING_HOURS, self.rng)
+            if at is not None:
+                return "cancelled", at
+        elif roll < 0.10:
+            late_from = max(cutoff, booked_at + timedelta(minutes=5))
+            at = moment_between(late_from, session.starts_at - timedelta(minutes=20), _TZ, BOOKING_HOURS, self.rng)
+            if at is not None:
+                return "cancelled_late", at
+        if self.rng.random() < (0.15 if client.profile.kind == "blocked" else 0.035):
+            return "no_show", session.ends_at
+        return "attended", session.ends_at
+
+    def _count_no_show(self, client: _Client, starts_at: datetime, marked_at: datetime) -> None:
+        client.no_shows.append(starts_at)
+        window = no_show_window_start(marked_at, _POLICIES)
+        count = sum(1 for at in client.no_shows if at >= window)
+        until = block_until_after_no_show(no_shows_in_window=count, now=marked_at, policies=_POLICIES)
+        if until is not None and (client.blocked_until is None or client.blocked_until < until):
+            client.blocked_until = until
+
+    # ------------------------------------------------------------ last month: real services
+
+    async def recent_history(self) -> None:
+        """The last month, today and the open booking window, replayed in time order through the services.
+
+        Bookings, cancellations, attendance and the nightly expiry run as a timeline, so every
+        credit is bought before it is used and the ledger reads like the real thing.
+        """
+        sessions = await self._sessions(self.boundary, self.now + timedelta(days=_POLICIES.booking_opens_days))
+        timeline = _Timeline()
+        for client in self.clients:
+            if client.profile.kind == "expiring":  # bought a package when they joined and barely came since
+                timeline.add(client.joined_at, "sell", client)
+        full: list[SessionOut] = []
+        regulars = [c for c in self.clients if c.profile.kind == "regular" and c.left_at is None]
+        for index, session in enumerate(sessions):
+            starts = session.starts_at
+            if self.now + timedelta(hours=3) < starts < self.now + timedelta(days=4) and index % 7 == 3:
+                full.append(session)  # some classes are full and have a waitlist
+                self._plan_full_class(timeline, session, regulars)
+                continue
+            hour = starts.astimezone(_TZ).hour
+            for client in self.clients:
+                if client.profile.kind == "demo":
                     continue
-                if roll < 0.08:
-                    await bookings.cancel(self.db, client, bid, FrozenClock(session.starts_at - timedelta(hours=10)))
-                    booked.remove((client, bid))
-                elif roll < 0.12:
-                    await bookings.cancel(self.db, client, bid, FrozenClock(session.starts_at - timedelta(hours=2)))
-                    booked.remove((client, bid))
-            if booked and self.rng.random() < 0.7:
-                marks: dict[uuid.UUID, AttendanceMark] = {}
-                for client, bid in booked:
-                    no_show = self.rng.random() < 0.04 and client.user_id != self.clients[0].user_id
-                    marks[bid] = "no_show" if no_show else "attended"
-                coach = Principal(
-                    user_id=session.coach_id or owner.user_id,
-                    studio_id=self.studio_id,
-                    role="coach" if session.coach_id else "owner",
-                )
-                await attendance.mark(
-                    self.db, coach, session.id, marks, FrozenClock(session.starts_at + timedelta(minutes=50))
-                )
+                if not client.comes_to(starts, hour, self.rng) and not self._skips_recently(client, starts, hour):
+                    continue
+                at = self._booking_at(client, starts, self.boundary)
+                if at is not None and at <= self.now:  # later moments: they have not booked yet
+                    timeline.add(at, "book", (client, session))
+            if session.ends_at + timedelta(minutes=30) < self.now:
+                timeline.add(session.ends_at + timedelta(minutes=self.rng.randint(2, 25)), "mark", session)
+        # Older events are settled without e-mails; only the last hour reaches the demo inbox.
+        timeline.add(self.now - timedelta(hours=1), "settle", None)
+        day = self.boundary
+        while day < self.now:
+            timeline.add(day + timedelta(hours=5), "expire", None)
+            day += timedelta(days=1)
+        seated: dict[uuid.UUID, list[tuple[_Client, uuid.UUID]]] = {}
+        while timeline:
+            at, kind, payload = timeline.pop()
+            if kind == "book":
+                client, session = payload
+                booking_id = await self._book(client, session.id, at)
+                if booking_id is None:
+                    continue
+                seated.setdefault(session.id, []).append((client, booking_id))
+                status, cancel_at = self._outcome(client, session, at)
+                if status.startswith("cancelled") and cancel_at < self.now:
+                    timeline.add(cancel_at, "cancel", (client, booking_id, session.id))
+            elif kind == "cancel":
+                client, booking_id, session_id = payload
+                await bookings.cancel(self.db, client.principal, booking_id, self._at(at))
+                seated[session_id].remove((client, booking_id))
+            elif kind == "settle":
+                async with self.db.tenant(self.studio_id) as uow:
+                    await repository.settle_pending_outbox(uow, at)
+            elif kind == "sell":
+                await self._sell(payload, at)
+            elif kind == "waitlist":
+                await self._join_waitlist(payload, at)
+            elif kind == "offer":
+                await self._release_one_seat(payload, seated.get(payload.id, []), at)
+            elif kind == "mark":
+                await self._take_attendance(payload, seated.get(payload.id, []), at)
+            else:
+                self._at(at)
+                async with self.db.tenant(self.studio_id) as uow:
+                    await credits.expire_due_lots(uow, at)
+        self._at(self.now)
         await attendance.close_due_sessions(self.db, self.studio_id, self.now)
         async with self.db.tenant(self.studio_id) as uow:
             await credits.expire_due_lots(uow, self.now)
 
+    def _skips_recently(self, client: _Client, starts_at: datetime, hour: int) -> bool:
+        """The client who ends up blocked keeps booking evening classes this week and missing them."""
+        return client.profile.kind == "blocked" and hour in client.profile.hours and self._lately(starts_at)
+
+    def _lately(self, starts_at: datetime) -> bool:
+        return self.now - timedelta(days=6) < starts_at < self.now
+
+    async def _take_attendance(
+        self, session: SessionOut, seated: list[tuple[_Client, uuid.UUID]], at: datetime
+    ) -> None:
+        recent = self._lately(session.starts_at)
+        flagged = recent and any(c.profile.kind == "blocked" for c, _ in seated)
+        if not seated or (self.rng.random() > 0.92 and not flagged):
+            return  # sometimes the coach forgets; closing the session marks everyone as attended
+        marks: dict[uuid.UUID, AttendanceMark] = {}
+        for client, booking_id in seated:
+            if client.profile.kind == "blocked":
+                missed = recent or self.rng.random() < 0.15
+            elif client.profile.kind == "demo":
+                missed = False
+            else:
+                missed = self.rng.random() < 0.035
+            marks[booking_id] = "no_show" if missed else "attended"
+        coach = Principal(
+            user_id=session.coach_id or self._owner().user_id,
+            studio_id=self.studio_id,
+            role="coach" if session.coach_id else "owner",
+        )
+        await attendance.mark(self.db, coach, session.id, marks, self._at(at))
+
+    def _plan_full_class(self, timeline: _Timeline, session: SessionOut, regulars: list[_Client]) -> None:
+        """Regulars fill the class over the last two days, then three people join the waitlist."""
+        picked = self.rng.sample([c for c in regulars if c is not self.clients[1]], session.capacity + 4)
+        for client in picked[: session.capacity + 1]:
+            at = moment_between(
+                self.now - timedelta(days=2), self.now - timedelta(hours=1), _TZ, BOOKING_HOURS, self.rng
+            )
+            if at is not None:
+                timeline.add(at, "book", (client, session))
+        for n, client in enumerate([self.clients[1], *picked[session.capacity + 1 :]]):
+            timeline.add(self.now - timedelta(minutes=50 - 10 * n), "waitlist", (client, session))
+        if not any(kind == "offer" for kind in timeline.kinds()):
+            timeline.add(self.now - timedelta(minutes=10), "offer", session)
+
+    async def _join_waitlist(self, payload: tuple[_Client, SessionOut], at: datetime) -> None:
+        client, session = payload
+        if await self._balance(client, at) == 0:
+            await self._sell(client, latest_within(at - timedelta(minutes=5), _TZ, RECEPTION_HOURS))
+        try:
+            await waitlist.join(self.db, client.principal, session.id, self._at(at))
+        except AppError as exc:
+            log.debug("demo.waitlist_skipped", code=exc.code)
+
+    async def _release_one_seat(
+        self, session: SessionOut, seated: list[tuple[_Client, uuid.UUID]], at: datetime
+    ) -> None:
+        """One cancellation hands the seat to the first person in line: a live offer."""
+        if seated:
+            client, booking_id = seated.pop()
+            await bookings.cancel(self.db, client.principal, booking_id, self._at(at))
+
     async def present(self) -> None:
         demo_client = self.clients[0]
         if await self._balance(demo_client, self.now) < 4:
-            await self._sell(demo_client, self.now - timedelta(minutes=30), package_index=1)
-        async with self.db.tenant(self.studio_id) as uow:
-            await repository.settle_pending_outbox(uow, self.now)
-            upcoming = await catalog.list_session_outs(
-                uow, start=self.now + timedelta(hours=2), end=self.now + timedelta(days=6)
-            )
-        async with self.db.tenant(self.studio_id) as uow:
-            active = []
-            for c in self.clients[2:]:
-                member = await studios.get_membership(uow, c.user_id)
-                if member is not None and (member.blocked_until is None or member.blocked_until <= self.now):
-                    active.append(c)
-        offer_made = False
-        for index, session in enumerate(upcoming):
-            hour = session.starts_at.astimezone(_TZ).hour
-            full = index % 7 == 3  # some classes are full and have a waitlist
-            pool = active
-            if full:
-                chosen = self.rng.sample(pool, min(session.capacity, len(pool)))
-            else:
-                ratio = 0.7 if hour in (18, 19) else 0.35
-                wanted = round(session.capacity * ratio * self.rng.uniform(0.8, 1.1))
-                chosen = self.rng.sample(pool, min(wanted, len(pool)))
-            booked: list[tuple[Principal, uuid.UUID]] = []
-            for client in chosen:
-                bid = await self._book(client, session.id, self.now - timedelta(minutes=self.rng.randint(30, 600)))
-                if bid is not None:
-                    booked.append((client, bid))
-            if not full:
-                continue
-            waiting = 0
-            for client in [c for c in pool if c not in chosen] + [self.clients[1]]:
-                if waiting == 3:
-                    break
-                if await self._balance(client, self.now) == 0:
-                    await self._sell(client, self.now - timedelta(minutes=20))
-                try:
-                    await waitlist.join(self.db, client, session.id, FrozenClock(self.now - timedelta(minutes=15)))
-                except AppError:
-                    continue
-                waiting += 1
-            if waiting and booked and not offer_made:
-                # One cancellation hands the seat to the first person in line: a live offer.
-                client, bid = booked[0]
-                await bookings.cancel(self.db, client, bid, FrozenClock(self.now - timedelta(minutes=10)))
-                offer_made = True
+            at = latest_within(self.now - timedelta(minutes=30), _TZ, RECEPTION_HOURS)
+            await self._sell(demo_client, at, package_index=1)
+        upcoming = await self._sessions(self.now + timedelta(hours=2), self.now + timedelta(days=6))
         # The demo client has a few upcoming bookings to show.
-        for session in upcoming[1:12:4]:
+        for session in [s for s in upcoming if s.spots_left > 1][1:12:4]:
             await self._book(demo_client, session.id, self.now - timedelta(minutes=2))
+
+
+class _Timeline:
+    """Events of the replayed month, popped in time order."""
+
+    def __init__(self) -> None:
+        self._heap: list[tuple[datetime, int, str, Any]] = []
+        self._seq = 0
+
+    def __bool__(self) -> bool:
+        return bool(self._heap)
+
+    def add(self, at: datetime, kind: str, payload: Any) -> None:
+        self._seq += 1
+        heapq.heappush(self._heap, (at, self._seq, kind, payload))
+
+    def kinds(self) -> list[str]:
+        return [kind for _, _, kind, _ in self._heap]
+
+    def pop(self) -> tuple[datetime, str, Any]:
+        at, _, kind, payload = heapq.heappop(self._heap)
+        return at, kind, payload
+
+
+class _BulkHistory:
+    """Rows of the bulk months, written with one executemany per table."""
+
+    def __init__(self, studio_id: uuid.UUID) -> None:
+        self.studio_id = studio_id
+        self.purchases: list[dict[str, object]] = []
+        self.lots: list[dict[str, object]] = []
+        self.bookings: list[dict[str, object]] = []
+        self.ledger_rows: list[dict[str, object]] = []
+        self.sessions: list[dict[str, object]] = []
+        self._purchase_of: dict[uuid.UUID, uuid.UUID] = {}
+        self._ledger_at: list[datetime] = []
+
+    def purchase(
+        self, client_id: uuid.UUID, package_id: uuid.UUID, price: int, method: str, seller: Principal, lot: _Lot
+    ) -> None:
+        purchase_id = uuid.uuid4()
+        self._purchase_of[lot.id] = purchase_id
+        self.purchases.append(
+            {
+                "id": purchase_id,
+                "sid": self.studio_id,
+                "cid": client_id,
+                "pkg": package_id,
+                "amount": price,
+                "method": method,
+                "seller": seller.user_id,
+                "at": lot.created_at,
+            }
+        )
+        self.ledger(client_id, lot.id, lot.granted, "purchase", lot.created_at, actor=seller.user_id)
+
+    def lots_of(self, client_id: uuid.UUID, lots: list[_Lot]) -> None:
+        for lot in lots:
+            self.lots.append(
+                {
+                    "id": lot.id,
+                    "sid": self.studio_id,
+                    "cid": client_id,
+                    "pid": self._purchase_of[lot.id],
+                    "granted": lot.granted,
+                    "remaining": lot.remaining,
+                    "exp": lot.expires_at,
+                    "at": lot.created_at,
+                }
+            )
+
+    def ledger(
+        self,
+        client_id: uuid.UUID,
+        lot_id: uuid.UUID,
+        delta: int,
+        reason: str,
+        at: datetime,
+        booking_id: uuid.UUID | None = None,
+        actor: uuid.UUID | None = None,
+    ) -> None:
+        self._ledger_at.append(at)
+        self.ledger_rows.append(
+            {
+                "sid": self.studio_id,
+                "cid": client_id,
+                "lot": lot_id,
+                "delta": delta,
+                "reason": reason,
+                "bid": booking_id,
+                "actor": actor,
+                "at": at,
+            }
+        )
+
+    def booking(
+        self,
+        booking_id: uuid.UUID,
+        session_id: uuid.UUID,
+        client_id: uuid.UUID,
+        lot_id: uuid.UUID,
+        status: str,
+        at: datetime,
+        closed_at: datetime,
+    ) -> None:
+        self.bookings.append(
+            {
+                "id": booking_id,
+                "sid": self.studio_id,
+                "session": session_id,
+                "cid": client_id,
+                "lot": lot_id,
+                "status": status,
+                "cancelled": closed_at if status.startswith("cancelled") else None,
+                "at": at,
+                "updated": closed_at,
+            }
+        )
+
+    def completed(self, session_id: uuid.UUID, seats: int) -> None:
+        self.sessions.append({"id": session_id, "n": seats})
+
+    async def write(self, uow: UnitOfWork) -> None:
+        # The ledger's sequence follows time, as it would have if the rows were written live.
+        order = sorted(range(len(self.ledger_rows)), key=self._ledger_at.__getitem__)
+        self.ledger_rows = [self.ledger_rows[i] for i in order]
+        await repository.bulk_history(uow, self)
 
 
 async def seed(db: Database, *, now: datetime, secret: str) -> uuid.UUID:
@@ -305,8 +663,8 @@ async def seed(db: Database, *, now: datetime, secret: str) -> uuid.UUID:
     seeder = _Seeder(db, now, secret)
     await seeder.create_tenant()
     await seeder.create_catalog()
-    await seeder.initial_sales()
-    await seeder.history()
+    await seeder.older_history()
+    await seeder.recent_history()
     await seeder.present()
     log.info("demo.seeded", studio_id=str(seeder.studio_id))
     return seeder.studio_id
