@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock, MapPin, UserRound, Users } from "lucide-react";
 import { useMemo } from "react";
 
@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { useAction } from "@/hooks/use-action";
 import { useNow } from "@/hooks/use-now";
-import { api, newIdempotencyKey } from "@/lib/api";
+import { ApiError, api, newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { bookingWindow } from "@/lib/booking";
 import { capitalize, formatDay, formatTime } from "@/lib/format";
@@ -26,6 +26,7 @@ import type {
   Booking,
   CancelResult,
   ClassSession,
+  Me,
   MyBookings,
   WaitlistEntry,
 } from "@/lib/types";
@@ -53,17 +54,59 @@ export function SessionDialog({ session, onClose }: Props) {
     enabled: Boolean(session?.my_booking_id),
   });
 
+  const queryClient = useQueryClient();
+  // The key travels with each call: the optimistic update closes the dialog (and renews the memo)
+  // before the request is sent.
   const book = useAction({
-    run: (id: string) =>
+    run: ({ id, key }: { id: string; key: string }) =>
       api<Booking>("/v1/bookings", {
         method: "POST",
         body: { session_id: id },
-        idempotencyKey: bookKey,
+        idempotencyKey: key,
       }),
     success: (b) =>
       `¡Reserva confirmada! Te quedan ${b.credits_available ?? 0} créditos.`,
     invalidate: CLIENT_CHANGES,
-    onSuccess: onClose,
+    // Show the seat as taken right away; the rollback restores the calendar and the balance if the API says no.
+    optimistic: ({ id }) => {
+      const calendars = queryClient.getQueriesData<ClassSession[]>({
+        queryKey: qk.sessions,
+      });
+      const me = queryClient.getQueryData<Me>(qk.me);
+      queryClient.setQueriesData<ClassSession[]>(
+        { queryKey: qk.sessions },
+        (old) =>
+          Array.isArray(old)
+            ? old.map((s) =>
+                s.id === id
+                  ? {
+                      ...s,
+                      my_booking_status: "confirmed",
+                      spots_left: Math.max(0, s.spots_left - 1),
+                      booked_count: s.booked_count + 1,
+                    }
+                  : s,
+              )
+            : old,
+      );
+      if (me)
+        queryClient.setQueryData<Me>(qk.me, {
+          ...me,
+          credits_available: Math.max(0, me.credits_available - 1),
+        });
+      onClose();
+      return () => {
+        calendars.forEach(([key, data]) => queryClient.setQueryData(key, data));
+        if (me) queryClient.setQueryData(qk.me, me);
+      };
+    },
+    errorToast: (error, { id }) =>
+      error instanceof ApiError && error.code === "SESSION_FULL"
+        ? {
+            message: "La clase se llenó. ¿Quieres entrar a la lista de espera?",
+            action: { label: "Unirme", onClick: () => join.mutate(id) },
+          }
+        : undefined,
   });
   const cancel = useAction({
     run: (bookingId: string) =>
@@ -259,7 +302,10 @@ export function SessionDialog({ session, onClose }: Props) {
               Salir de la lista
             </Button>
           ) : window !== "open" ? null : session.spots_left > 0 ? (
-            <Button disabled={busy} onClick={() => book.mutate(session.id)}>
+            <Button
+              disabled={busy}
+              onClick={() => book.mutate({ id: session.id, key: bookKey })}
+            >
               {book.isPending ? "Reservando…" : "Reservar (1 crédito)"}
             </Button>
           ) : (

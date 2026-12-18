@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   capitalize,
+  dayStart,
   formatCOP,
   formatDateTime,
   formatTime,
@@ -42,6 +43,12 @@ describe("dates in the studio time zone", () => {
 
   it("keys days by the local calendar date, not UTC", () => {
     expect(localDateKey("2026-12-18T03:00:00Z", TZ)).toBe("2026-12-17");
+  });
+
+  it("finds local midnight of the day", () => {
+    expect(dayStart(new Date("2026-12-18T03:00:00Z"), TZ).toISOString()).toBe(
+      "2026-12-17T05:00:00.000Z",
+    );
   });
 
   it("starts the week on Monday at local midnight", () => {

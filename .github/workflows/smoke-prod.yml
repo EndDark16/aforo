@@ -1,0 +1,53 @@
+name: smoke-prod
+
+# After each deploy from main, wait until Render serves the pushed commit, then check the live API
+# and web app. Also runs daily and on demand.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-prod
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL: ${{ secrets.API_BASE_URL }}
+      WEB_BASE_URL: ${{ secrets.WEB_BASE_URL }}
+    steps:
+      - name: Skip until production exists
+        if: env.API_BASE_URL == ''
+        run: echo "API_BASE_URL is not set yet; nothing to check."
+      - uses: actions/checkout@v5
+        if: env.API_BASE_URL != ''
+      - name: Wait for the new deploy
+        if: env.API_BASE_URL != '' && github.event_name == 'push'
+        run: |
+          for i in $(seq 1 40); do
+            commit=$(curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS "$API_BASE_URL/health" | jq -r .commit)
+            if [ "$commit" = "$GITHUB_SHA" ]; then echo "Serving $commit"; exit 0; fi
+            echo "Serving ${commit:-nothing yet}, waiting for $GITHUB_SHA"; sleep 30
+          done
+          echo "The deploy did not go live in 20 minutes"; exit 1
+      - uses: astral-sh/setup-uv@v7
+        if: env.API_BASE_URL != ''
+      - name: API smoke test
+        if: env.API_BASE_URL != ''
+        working-directory: backend
+        run: |
+          uv python install 3.12
+          uv sync --frozen --no-dev
+          uv run --no-dev python -m scripts.smoke "$API_BASE_URL"
+      - name: Web app answers and proxies the API
+        if: env.API_BASE_URL != '' && env.WEB_BASE_URL != ''
+        run: |
+          curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS -o /dev/null "$WEB_BASE_URL/"
+          curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS "$WEB_BASE_URL/api/health" | jq -e '.status == "ok"'

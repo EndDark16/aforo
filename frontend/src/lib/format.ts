@@ -41,6 +41,13 @@ export function weekStart(at: Date, timeZone: string): Date {
   return fromZonedTime(monday, timeZone);
 }
 
+/** Local midnight (studio time) of the day that contains `at`, returned as a UTC instant. */
+export function dayStart(at: Date, timeZone: string): Date {
+  const zoned = toZonedTime(at, timeZone);
+  zoned.setHours(0, 0, 0, 0);
+  return fromZonedTime(zoned, timeZone);
+}
+
 /** The seven local days of a week as UTC instants of their local midnight. */
 export function weekDays(start: Date, timeZone: string): Date[] {
   const zoned = toZonedTime(start, timeZone);

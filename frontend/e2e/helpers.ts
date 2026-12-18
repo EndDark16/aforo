@@ -20,10 +20,27 @@ export async function enterDemo(page: Page, role: DemoRole): Promise<void> {
 export function openClass(page: Page): Locator {
   return page
     .getByTestId("session-card")
-    .filter({ hasText: /\d+ cupos?$/ })
+    .filter({ hasText: /\d+ de \d+ cupos$/ })
     .first();
 }
 
 export function uniqueEmail(prefix: string): string {
   return `${prefix}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
+}
+
+export async function signIn(
+  page: Page,
+  slug: string,
+  email: string,
+  password: string,
+): Promise<void> {
+  await page.goto(`/e/${slug}`);
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Ingresar" }).click();
+}
+
+export async function signOut(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Salir" }).click();
+  await expect(page).toHaveURL(/\/ingresar$/);
 }

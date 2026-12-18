@@ -40,10 +40,18 @@ services:
       DEMO_MODE: "true"
       FRONTEND_ORIGIN: http://localhost:3000
       COOKIE_SECURE: "false"
+      # Raised only by the end-to-end workflow, where every browser shares one IP.
+      AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-10}
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
     ports:
       - "8000:8000"
+    healthcheck:
+      # Ready means migrated, app role ensured and database reachable.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
 
 volumes:
   pgdata:

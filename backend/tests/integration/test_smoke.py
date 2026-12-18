@@ -10,7 +10,7 @@ from tests.conftest import T0
 
 
 async def test_health_and_ready(client: httpx.AsyncClient) -> None:
-    assert (await client.get("/health")).json() == {"status": "ok"}
+    assert (await client.get("/health")).json() == {"status": "ok", "commit": "dev"}
     ready = await client.get("/ready")
     assert ready.status_code == 200
     assert ready.headers["x-request-id"]

@@ -61,7 +61,7 @@ function statusBadge(session: ClassSession, staff: boolean, now: number) {
     >
       {staff
         ? `${session.booked_count}/${session.capacity}`
-        : `${session.spots_left} cupos`}
+        : `${session.spots_left} de ${session.capacity} cupos`}
     </Badge>
   );
 }

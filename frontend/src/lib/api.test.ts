@@ -158,6 +158,45 @@ describe("api()", () => {
     stop();
   });
 
+  it("renews the access token a minute before it expires", async () => {
+    vi.useFakeTimers();
+    try {
+      const { setSession } = await freshApi();
+      fetchMock.mockResolvedValue(
+        json(200, { ...SESSION, access_token: "token-2" }),
+      );
+      setSession(SESSION as never);
+      await vi.advanceTimersByTimeAsync((900 - 61) * 1000);
+      expect(fetchMock).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/auth/refresh",
+        expect.objectContaining({ method: "POST" }),
+      );
+      setSession(null);
+      fetchMock.mockClear();
+      await vi.advanceTimersByTimeAsync(2000 * 1000);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reports server trouble on network errors and gateway failures", async () => {
+    const { api, onServerTrouble, setSession } = await freshApi();
+    setSession(SESSION as never);
+    const trouble = vi.fn();
+    const stop = onServerTrouble(trouble);
+    fetchMock.mockResolvedValueOnce(json(503, {}));
+    await expect(api("/v1/me")).rejects.toMatchObject({ status: 503 });
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(api("/v1/me")).rejects.toMatchObject({ status: 0 });
+    fetchMock.mockResolvedValueOnce(json(404, { code: "NOT_FOUND" }));
+    await expect(api("/v1/me")).rejects.toMatchObject({ status: 404 });
+    expect(trouble).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it("does not send credentials headers on public calls and handles empty bodies", async () => {
     const { api } = await freshApi();
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));

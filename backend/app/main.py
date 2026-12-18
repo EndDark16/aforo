@@ -209,7 +209,7 @@ def create_app(
 
     @app.get("/health", tags=["ops"], summary="Liveness")
     async def health() -> dict[str, str]:
-        return {"status": "ok"}
+        return {"status": "ok", "commit": settings.git_commit}
 
     @app.get("/ready", tags=["ops"], summary="Readiness: database reachable")
     async def ready() -> Any:

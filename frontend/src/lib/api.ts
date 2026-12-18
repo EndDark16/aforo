@@ -42,9 +42,32 @@ let refreshing: Promise<AuthSession | null> | null = null;
 let restored = false;
 const listeners = new Set<TokenListener>();
 
+/** Refresh this long before the access token expires, so requests never race its expiry. */
+export const REFRESH_AHEAD_SECONDS = 60;
+let renewTimer: ReturnType<typeof setTimeout> | null = null;
+
 export function setSession(session: AuthSession | null): void {
   accessToken = session?.access_token ?? null;
+  if (renewTimer) clearTimeout(renewTimer);
+  renewTimer = null;
+  if (session) {
+    const seconds = Math.max(5, session.expires_in - REFRESH_AHEAD_SECONDS);
+    renewTimer = setTimeout(() => void refreshSession(), seconds * 1000);
+  }
   listeners.forEach((listener) => listener(session));
+}
+
+type TroubleListener = () => void;
+const troubleListeners = new Set<TroubleListener>();
+
+/** Called when the API looks unreachable or asleep (network error or 502/503/504 from the proxy). */
+export function onServerTrouble(listener: TroubleListener): () => void {
+  troubleListeners.add(listener);
+  return () => troubleListeners.delete(listener);
+}
+
+function reportTrouble(): void {
+  troubleListeners.forEach((listener) => listener());
 }
 
 export function onSessionChange(listener: TokenListener): () => void {
@@ -153,8 +176,10 @@ export async function api<T>(
       if (renewed) response = await send();
     }
   } catch {
+    reportTrouble();
     throw new ApiError(0, {}, null);
   }
+  if (response.status >= 502 && response.status <= 504) reportTrouble();
   const data = await parse(response);
   if (!response.ok) {
     throw new ApiError(

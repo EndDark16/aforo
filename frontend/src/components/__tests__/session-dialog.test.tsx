@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SessionDialog } from "@/components/client/session-dialog";
@@ -59,7 +59,7 @@ function renderDialog(s: ClassSession, onClose = vi.fn()) {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   render(<SessionDialog session={s} onClose={onClose} />, { wrapper });
-  return { onClose };
+  return { client, onClose };
 }
 
 beforeEach(() => {
@@ -69,6 +69,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   apiMock.mockReset();
+  toastMock.error.mockReset();
+  toastMock.success.mockReset();
 });
 
 describe("SessionDialog", () => {
@@ -88,18 +90,101 @@ describe("SessionDialog", () => {
     expect(options.idempotencyKey).toMatch(/[0-9a-f-]{36}/);
   });
 
-  it("shows the API error in Spanish and stays open", async () => {
-    apiMock.mockRejectedValue(
-      new ApiError(409, { code: "SESSION_FULL" }, null),
+  it("updates the calendar optimistically and rolls back when the class filled up", async () => {
+    let reject: (error: Error) => void = () => undefined;
+    apiMock.mockImplementation(
+      (path: string) =>
+        new Promise((_, fail) => {
+          if (path === "/v1/bookings") reject = fail;
+        }),
     );
-    const { onClose } = renderDialog(session());
+    const original = session();
+    const { client, onClose } = renderDialog(original);
+    client.setQueryData(["sessions", "week"], [original]);
+    client.setQueryData(["me"], { credits_available: 3 });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Reservar (1 crédito)" }),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(
+      client.getQueryData<ClassSession[]>(["sessions", "week"])?.[0],
+    ).toMatchObject({
+      my_booking_status: "confirmed",
+      spots_left: 7,
+      booked_count: 5,
+    });
+    expect(client.getQueryData(["me"])).toEqual({ credits_available: 2 });
+
+    reject(new ApiError(409, { code: "SESSION_FULL" }, null));
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith(
+        "La clase se llenó. ¿Quieres entrar a la lista de espera?",
+        expect.objectContaining({
+          action: expect.objectContaining({ label: "Unirme" }),
+        }),
+      ),
+    );
+    expect(
+      client.getQueryData<ClassSession[]>(["sessions", "week"])?.[0],
+    ).toEqual(original);
+    expect(client.getQueryData(["me"])).toEqual({ credits_available: 3 });
+
+    // The toast's action joins the waitlist for that same class.
+    apiMock.mockResolvedValue({ id: "w-9", queue_position: 1 });
+    const { action } = toastMock.error.mock.calls[0][1] as {
+      action: { onClick: () => void };
+    };
+    action.onClick();
+    await waitFor(() =>
+      expect(apiMock).toHaveBeenCalledWith("/v1/sessions/s-1/waitlist", {
+        method: "POST",
+      }),
+    );
+  });
+
+  it("keeps the idempotency key when the dialog closes before the request is sent", async () => {
+    // Regression: closing the dialog optimistically renewed the memoized key, so the
+    // request went out without an Idempotency-Key and the API answered 400.
+    apiMock.mockResolvedValue({ id: "b-1", credits_available: 2 });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    function Harness() {
+      const [current, setCurrent] = useState<ClassSession | null>(session());
+      return (
+        <SessionDialog session={current} onClose={() => setCurrent(null)} />
+      );
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Harness />
+      </QueryClientProvider>,
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "Reservar (1 crédito)" }),
     );
     await waitFor(() =>
-      expect(toastMock.error).toHaveBeenCalledWith("La clase está llena."),
+      expect(apiMock).toHaveBeenCalledWith(
+        "/v1/bookings",
+        expect.objectContaining({
+          idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        }),
+      ),
     );
-    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled());
+  });
+
+  it("shows other API errors with their Spanish message", async () => {
+    apiMock.mockRejectedValue(
+      new ApiError(403, { code: "CLIENT_BLOCKED" }, null),
+    );
+    renderDialog(session());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Reservar (1 crédito)" }),
+    );
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledTimes(1));
+    expect(toastMock.error.mock.calls[0][0]).toMatch(/bloquead/i);
   });
 
   it("offers the waitlist when the class is full", () => {
