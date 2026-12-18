@@ -189,9 +189,9 @@ cd frontend; npm ci; npm run dev        # http://localhost:3000
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend: unit, integration, property, isolation, migrations | `uv run pytest -m "not concurrency" --cov` | 169 tests, 85.8 % coverage, 100 % on every `domain.py` |
+| Backend: unit, integration, property, isolation, migrations | `uv run pytest -m "not concurrency" --cov` | 172 tests, 85.9 % coverage, 100 % on every `domain.py` |
 | Backend: races | `uv run pytest -m concurrency` | 5 scenarios, repeated in CI |
-| Web: components and libraries | `npm run test:coverage` | 46 tests |
+| Web: components and libraries | `npm run test:coverage` | 48 tests |
 | Browser end-to-end (production build, Docker Compose stack) | `npm run e2e` | 10 tests (desktop + mobile) |
 | Load | `uv run locust -f load/locustfile.py …` | see below |
 
