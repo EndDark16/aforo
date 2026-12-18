@@ -7,11 +7,14 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import text
 
 from app.core.clock import FrozenClock
 from app.core.db import Database
 from app.modules.demo import service as demo
 from app.modules.demo.domain import DEMO_SLUG
+from app.modules.demo.service import RESET_LOCK_KEY
+from app.modules.studios import service as studios
 from scripts.admin import verify_ledger
 from tests import helpers
 from tests.conftest import T0, TEST_JOBS_SECRET
@@ -122,6 +125,24 @@ async def test_demo_login_roles_and_reset(client: httpx.AsyncClient, db: Databas
     assert result.status_code == 200 and result.json()["status"] == "succeeded"
     # The old token's user no longer exists after the reset.
     assert (await client.get("/v1/bookings/me", headers=headers)).status_code in (401, 404)
+    assert await verify_ledger(db) == []
+
+
+async def test_concurrent_demo_reset_is_refused(client: httpx.AsyncClient, db: Database, demo_seeded: None) -> None:
+    """Regression: an overlapping reset purged the tenant while another was seeding it."""
+    async with db.engine.connect() as other:
+        assert await other.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": RESET_LOCK_KEY})
+        try:
+            busy = await client.post("/internal/jobs/reset-demo", headers={"X-Jobs-Secret": TEST_JOBS_SECRET})
+        finally:
+            await other.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": RESET_LOCK_KEY})
+            await other.commit()
+    assert busy.status_code == 409
+    assert "already running" in busy.json()["detail"]
+    async with db.tenant(None) as uow:
+        assert await studios.find_by_slug(uow, DEMO_SLUG) is not None  # nothing was purged
+    after = await client.post("/internal/jobs/reset-demo", headers={"X-Jobs-Secret": TEST_JOBS_SECRET})
+    assert after.status_code == 200 and after.json()["status"] == "succeeded"
     assert await verify_ledger(db) == []
 
 
