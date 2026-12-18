@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/EndDark16/aforo/compare/v0.2.0...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* landing challenges, optimistic booking, server status, coach day view and inbox for every role ([#26](https://github.com/EndDark16/aforo/issues/26)) ([6ec0373](https://github.com/EndDark16/aforo/commit/6ec0373aa4c6fea8809f9dba085b1f1937cebeae))
+
 ## [0.2.0](https://github.com/EndDark16/aforo/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 
