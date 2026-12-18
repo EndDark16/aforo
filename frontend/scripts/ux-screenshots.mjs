@@ -16,6 +16,8 @@ const VIEWPORTS = [
 ];
 
 const SCHEDULE = process.env.SCHEDULE_ROUTE ?? "/estudio/horario";
+// Optional comma-separated list of captures to take, e.g. ONLY=cliente-reservar,duena-panel
+const ONLY = process.env.ONLY?.split(",").filter(Boolean);
 
 const ROLES = {
   anonimo: {
@@ -114,6 +116,7 @@ for (const viewport of VIEWPORTS) {
     const token = role.demo ? await demoLogin(context, role.demo) : null;
     const page = await context.newPage();
     for (const route of role.routes) {
+      if (ONLY && !ONLY.includes(`${roleName}-${slugFor(route)}`)) continue;
       const target = token ? await resolve(context, token, route) : route;
       await page.goto(`${baseURL}${target}`, { waitUntil: "networkidle" });
       await page.waitForTimeout(800);
