@@ -66,7 +66,7 @@ class StudioBrief(BaseModel):
     timezone: str
 
 
-class SessionOut(BaseModel):
+class AuthSessionOut(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"  # noqa: S105 - OAuth token type, not a secret
     expires_in: int

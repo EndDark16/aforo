@@ -5,6 +5,9 @@ import uuid
 import httpx
 
 from app.core.clock import FrozenClock
+from app.core.config import Settings
+from app.core.db import Database
+from app.main import create_app
 from tests import helpers
 from tests.helpers import PASSWORD
 
@@ -159,6 +162,14 @@ async def test_rate_limit_ten_per_minute_per_ip(client: httpx.AsyncClient, clock
     assert codes[10] == 429
     clock.advance(minutes=1, seconds=1)
     assert (await client.post("/v1/auth/login", json=body(99))).status_code == 401
+
+
+def test_auth_rate_limit_is_configurable(settings: Settings, clock: FrozenClock, db: Database) -> None:
+    default = create_app(settings, clock=clock, db=db, start_dispatcher=False)
+    assert default.state.auth_limiter.limit == 10
+    relaxed = settings.model_copy(update={"auth_rate_limit_per_minute": 500})
+    app = create_app(relaxed, clock=clock, db=db, start_dispatcher=False)
+    assert app.state.auth_limiter.limit == 500
 
 
 async def test_refresh_rotates_and_detects_reuse(client: httpx.AsyncClient) -> None:

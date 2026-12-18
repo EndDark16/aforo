@@ -175,7 +175,9 @@ def create_app(
     app.state.settings = settings
     app.state.clock = clock
     app.state.db = database
-    app.state.auth_limiter = SlidingWindowLimiter(limit=10, window=timedelta(minutes=1))
+    app.state.auth_limiter = SlidingWindowLimiter(
+        limit=settings.auth_rate_limit_per_minute, window=timedelta(minutes=1)
+    )
     app.state.login_lockout = LoginLockout()
     app.state.dispatcher = OutboxDispatcher(
         database, clock, make_handler(sender_from_settings(settings), clock), poll_seconds=settings.outbox_poll_seconds

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import asyncpg
 import httpx
@@ -261,6 +261,19 @@ async def test_calendar_flags_for_client(client: httpx.AsyncClient, db: Database
         "/v1/sessions", headers=buyer.headers, params={"from": T0.isoformat(), "to": T0.isoformat()}
     )
     assert backwards.status_code == 422
+
+
+async def test_sessions_expose_booking_window(client: httpx.AsyncClient, db: Database) -> None:
+    """Regression: the calendar offered booking on classes whose window had already closed."""
+    studio, buyer, sid = await _setup(client, db)
+    params = {"from": T0.isoformat(), "to": (T0 + timedelta(days=7)).isoformat()}
+    for headers in (buyer.headers, studio.owner.headers):
+        cal = (await client.get("/v1/sessions", headers=headers, params=params)).json()
+        starts = datetime.fromisoformat(cal[0]["starts_at"])
+        assert datetime.fromisoformat(cal[0]["booking_closes_at"]) == starts - timedelta(minutes=60)
+        assert datetime.fromisoformat(cal[0]["booking_opens_at"]) == starts - timedelta(days=7)
+    one = (await client.get(f"/v1/sessions/{sid}", headers=buyer.headers)).json()
+    assert one["booking_closes_at"] and one["booking_opens_at"]
 
 
 async def test_purchases_list_and_package_rules(client: httpx.AsyncClient, db: Database) -> None:

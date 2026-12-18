@@ -17,6 +17,7 @@ from app.modules.credits import service as credits
 from app.modules.credits.schemas import CreditsOut
 from app.modules.identity import service
 from app.modules.identity.schemas import (
+    AuthSessionOut,
     ChangePasswordIn,
     CoachCreatedOut,
     CoachCreateIn,
@@ -25,7 +26,6 @@ from app.modules.identity.schemas import (
     MeOut,
     RegisterClientIn,
     RegisterStudioIn,
-    SessionOut,
 )
 from app.modules.identity.service import IssuedSession
 from app.modules.studios import service as studios
@@ -51,7 +51,7 @@ def rate_limit_ip(request: Request, settings: Settings, bucket: str, clock_now: 
     limiter.hit(f"{bucket}:{client_ip(request, settings)}", clock_now)
 
 
-def set_session_cookie(response: Response, issued: IssuedSession, settings: Settings) -> SessionOut:
+def set_session_cookie(response: Response, issued: IssuedSession, settings: Settings) -> AuthSessionOut:
     response.set_cookie(
         REFRESH_COOKIE,
         issued.refresh_token,
@@ -67,14 +67,14 @@ def set_session_cookie(response: Response, issued: IssuedSession, settings: Sett
 
 @router.post(
     "/v1/auth/register-studio",
-    response_model=SessionOut,
+    response_model=AuthSessionOut,
     status_code=201,
     responses=errors("EMAIL_TAKEN", "CONFLICT", "RATE_LIMITED"),
     summary="Create a studio and its owner",
 )
 async def register_studio(
     request: Request, response: Response, db: DbDep, clock: ClockDep, settings: SettingsDep, body: RegisterStudioIn
-) -> SessionOut:
+) -> AuthSessionOut:
     rate_limit_ip(request, settings, "register", clock.now())
     issued = await service.register_studio(db, body, secret=settings.jwt_secret, clock=clock)
     return set_session_cookie(response, issued, settings)
@@ -82,14 +82,14 @@ async def register_studio(
 
 @router.post(
     "/v1/auth/register",
-    response_model=SessionOut,
+    response_model=AuthSessionOut,
     status_code=201,
     responses=errors("EMAIL_TAKEN", "NOT_FOUND", "RATE_LIMITED"),
     summary="Register as a client of a studio (or join it with an existing account)",
 )
 async def register_client(
     request: Request, response: Response, db: DbDep, clock: ClockDep, settings: SettingsDep, body: RegisterClientIn
-) -> SessionOut:
+) -> AuthSessionOut:
     rate_limit_ip(request, settings, "register", clock.now())
     issued = await service.register_client(db, body, secret=settings.jwt_secret, clock=clock)
     return set_session_cookie(response, issued, settings)
@@ -97,13 +97,13 @@ async def register_client(
 
 @router.post(
     "/v1/auth/login",
-    response_model=SessionOut,
+    response_model=AuthSessionOut,
     responses=errors("INVALID_CREDENTIALS", "ACCOUNT_LOCKED", "RATE_LIMITED"),
     summary="Sign in to a studio",
 )
 async def login(
     request: Request, response: Response, db: DbDep, clock: ClockDep, settings: SettingsDep, body: LoginIn
-) -> SessionOut:
+) -> AuthSessionOut:
     rate_limit_ip(request, settings, "login", clock.now())
     issued = await service.login(
         db, body, secret=settings.jwt_secret, clock=clock, lockout=request.app.state.login_lockout
@@ -113,7 +113,7 @@ async def login(
 
 @router.post(
     "/v1/auth/refresh",
-    response_model=SessionOut,
+    response_model=AuthSessionOut,
     responses=errors("RATE_LIMITED"),
     summary="Rotate the refresh cookie and get a new access token",
 )
@@ -124,7 +124,7 @@ async def refresh(
     clock: ClockDep,
     settings: SettingsDep,
     aforo_refresh: Annotated[str | None, Cookie()] = None,
-) -> SessionOut:
+) -> AuthSessionOut:
     rate_limit_ip(request, settings, "refresh", clock.now())
     try:
         issued = await service.refresh(db, aforo_refresh, secret=settings.jwt_secret, clock=clock)
@@ -142,7 +142,7 @@ async def logout(db: DbDep, clock: ClockDep, aforo_refresh: Annotated[str | None
     return out
 
 
-@router.post("/v1/auth/change-password", response_model=SessionOut, responses=errors("INVALID_CREDENTIALS"))
+@router.post("/v1/auth/change-password", response_model=AuthSessionOut, responses=errors("INVALID_CREDENTIALS"))
 async def change_password(
     response: Response,
     db: DbDep,
@@ -150,7 +150,7 @@ async def change_password(
     settings: SettingsDep,
     principal: PrincipalDep,
     body: ChangePasswordIn,
-) -> SessionOut:
+) -> AuthSessionOut:
     issued = await service.change_password(db, principal, body, secret=settings.jwt_secret, clock=clock)
     return set_session_cookie(response, issued, settings)
 

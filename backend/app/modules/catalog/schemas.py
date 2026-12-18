@@ -96,6 +96,8 @@ class SessionOut(BaseModel):
     spots_left: int
     status: str
     attendance_taken: bool
+    booking_opens_at: datetime | None = None
+    booking_closes_at: datetime | None = None
     my_booking_id: uuid.UUID | None = None
     my_booking_status: str | None = None
     my_waitlist_id: uuid.UUID | None = None

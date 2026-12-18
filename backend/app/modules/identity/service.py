@@ -36,6 +36,7 @@ from app.modules.identity.domain import (
     validate_password,
 )
 from app.modules.identity.schemas import (
+    AuthSessionOut,
     ChangePasswordIn,
     CoachCreatedOut,
     CoachCreateIn,
@@ -44,7 +45,6 @@ from app.modules.identity.schemas import (
     MeOut,
     RegisterClientIn,
     RegisterStudioIn,
-    SessionOut,
     StudioBrief,
     UserOut,
 )
@@ -55,7 +55,7 @@ from app.modules.studios.schemas import MemberOut
 
 @dataclass(frozen=True, slots=True)
 class IssuedSession:
-    body: SessionOut
+    body: AuthSessionOut
     refresh_token: str
 
 
@@ -91,7 +91,7 @@ async def _issue(
         family_id=family_id or uuid.uuid4(),
         expires_at=now + REFRESH_TOKEN_TTL,
     )
-    body = SessionOut(
+    body = AuthSessionOut(
         access_token=create_access_token(principal, secret, now),
         expires_in=int(ACCESS_TOKEN_TTL.total_seconds()),
         role=role,

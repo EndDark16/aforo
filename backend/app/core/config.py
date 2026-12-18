@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     smtp_port: int = 1025
     cookie_secure: bool = True
     trust_proxy: bool = False
+    # Per-IP budget for login, register and refresh (section 9.7). Only test environments where
+    # every browser shares one IP (end-to-end runs) should raise it.
+    auth_rate_limit_per_minute: int = Field(default=10, ge=1)
     log_level: str = "INFO"
     db_pool_size: int = 10
     outbox_poll_seconds: float = 5.0
