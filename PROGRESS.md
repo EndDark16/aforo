@@ -83,7 +83,9 @@ MVP complete: v1.0.0 published and running in production.
 
 ## Notes for the owner
 - The Playwright "new owner registers a studio" test created `estudio-prueba-00807904` in
-  production during verification. It is harmless; there is no endpoint to delete a studio.
+  production during verification; it was deleted from Neon on 2026-12-18 (one owner, one membership,
+  one refresh token, one audit entry). Run only the demo specs against production: the client
+  and staff specs also register accounts, so clean up after them the same way.
 - GitHub lists `github-actions[bot]` as the publisher of each release object (release-please
   creates them); the release commits on `main` from v0.2.0 on are authored by the owner.
 - Free-plan limits: the API sleeps after 15 minutes idle (first request takes about a minute);
