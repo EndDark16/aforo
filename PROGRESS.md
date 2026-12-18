@@ -1,44 +1,73 @@
 # Aforo — Progress
 
 ## Current phase
-Phase 1–2 (backend core + test suite) complete locally; publishing the repository.
+Phase 4 (v1.0.0): load test, documentation and deployment. Database ready on Neon; API (Render)
+and web (Vercel) deploys need the owner's accounts.
 
-## Environment (verified 2026-12-17, Windows 11 Pro)
-| Tool | Version | Status |
+## Releases
+| Version | Status | Content |
 | --- | --- | --- |
-| git | 2.56.1.windows.1 | OK — identity set per repository (noreply address) |
-| gh | 2.108.0 | Logged in as `EndDark16`; scopes include `repo, workflow, project` |
-| Docker | 29.9.3 / Compose v5.7.1 | Running |
-| Python | 3.15.2 (py launcher) + 3.12.16 (uv-managed) | OK |
-| uv | 0.13.7 | Run as `py -3.15 -m uv` |
-| Node.js / npm | 26.13.1 / 11.20.0 | OK |
+| v0.1.0 | Published 2026-12-18 | Backend core, test suite, CI |
+| v0.2.0 | Published 2026-12-18 | Web app (#22): clients, coaches, owners |
+| v0.3.0 | Published 2026-12-18 | Spec §11 gaps (#26), Compose E2E, prod smoke, npm audit |
+| v1.0.0 | Release PR held until production is verified | Load test, docs, ADRs, Render Blueprint (#27, `Release-As: 1.0.0`) |
 
 ## Done
-- Backend modular monolith: identity, studios, catalog, credits, bookings, waitlist, attendance,
-  reports, notifications, audit, jobs, demo. Migrations 0001 (schema) and 0002 (RLS, roles,
-  SECURITY DEFINER functions).
-- Demo seed (`scripts/seed_demo.py`) and admin CLI (`scripts/admin.py`), ledger verified.
-- Test suite: 165 tests (unit, integration, property/Hypothesis, isolation over every route, migrations)
-  plus 5 concurrency scenarios (100/100 with `CONCURRENCY_REPEAT=20`). Coverage 86% total, 100% on
-  every `domain.py`. Ruff, format and mypy strict (app, scripts, tests) clean.
-- End-to-end smoke script (`scripts/smoke.py`) verified against a live local server.
-- Workflows: ci, e2e, security, release-please, jobs, demo-reset.
+- Backend modular monolith (12 modules), migrations 0001/0002 (forced RLS, app role, SECURITY DEFINER).
+- Web app (Next.js 16): landing with the five challenges, client calendar ("3 de 12 cupos"),
+  optimistic booking with rollback, waitlist offers, inbox for every role, coach day view, owner
+  dashboard/schedule/packages/sales/clients/team/settings/audit, waking-server and offline states,
+  silent token renewal.
+- Tests:
+  - Backend: 169 tests plus 5 race scenarios. Coverage 85.78 %, every `domain.py` 100 %.
+  - Web: 46 Vitest tests.
+  - Browser: 10 Playwright tests on the production build. These cover the waitlist offer between
+    two clients, a sale raising the balance, coach attendance and cross-studio isolation.
+- Load test (200 users, 2 min): 17 829 requests, 0 errors, p95 97 ms, 84/84 seats, ledger OK
+  (`docs/load-test.md`).
+- Workflows:
+  - ci, e2e (Docker Compose stack);
+  - security (gitleaks, pip-audit, npm audit; weekly as well);
+  - release-please, jobs, demo-reset;
+  - smoke-prod (waits for the deployed commit on `/health`).
+- Docs:
+  - README, with a Spanish summary;
+  - `docs/architecture.md`, 10 ADRs, `docs/api.md`, `docs/STUDY_GUIDE.md` (Spanish);
+  - CONTRIBUTING (release, hotfix and deployment steps);
+  - `render.yaml`.
+- Neon:
+  - **Database:** project `calm-darkness-39993194`, PostgreSQL 18.7, us-east-1.
+  - **Setup:** migrated; `aforo_app` created (no BYPASSRLS, 16 tables with FORCE RLS, nothing
+    visible without a tenant).
+  - **Secrets:** owner URL, app URL and production secrets are stored in the root `.env`
+    (git-ignored), never printed.
 
 ## Bugs found and fixed (with regression tests)
-- Ledger, audit and inbox order was non-deterministic for rows with the same timestamp → `seq` identity column.
-- Outbox: new events were not claimable when the app clock was behind the DB clock → new events due at once.
-- `idempotency_keys` had no `studio_id`/RLS (stored responses visible across tenants) → tenant table with RLS.
-
-## Next
-- Neon: authorize `neonctl auth` (browser), fetch the direct connection string into `.env`.
-- Create GitHub repo, branch protection, labels, milestones, issues, Project.
-- Frontend (Next.js), Playwright E2E, load test, docs and ADRs, deploy (Render + Vercel), releases.
+- Ledger, audit and inbox order non-deterministic for equal timestamps → `seq` identity column.
+- Outbox: new events not claimable when the app clock was behind the DB clock → new events due at once.
+- `idempotency_keys` had no `studio_id`/RLS → tenant table with RLS.
+- Pasted email with spaces rejected (validated before trimming) → normalize, then validate.
+- `slugify` could leave a trailing dash after truncation → truncate before stripping.
+- Calendar offered booking after the booking window closed → API exposes the window; UI shows "Cerrada".
+- Optimistic booking closed the dialog and renewed the Idempotency-Key before the request
+  (API answered 400) → the key travels with the mutation.
+- Tests ran on PostgreSQL 16 while Neon runs 18 → full suite verified on 18; local and CI moved to 18.
 
 ## Decisions
-- Backend targets Python 3.12 (Docker image `python:3.12-slim`).
-- Local Postgres on host port 5433; owner role is not a superuser (mirrors Neon).
-- Code existed before the GitHub repository, so the backend lands as the initial commit; later work goes through PRs.
-- Required checks are the aggregator job `ci` and the job `e2e` (API smoke now, Playwright later).
+- Release PRs are merged with **rebase** after re-authoring their single commit, so release commits
+  on `main` carry the owner as author. Squash-merging a bot PR attributes it to
+  `github-actions[bot]`; that happened once, for v0.1.0 (commit 8504528, already tagged, not rewritten).
+- Backend on Python 3.12; PostgreSQL 18 everywhere (same major version as Neon).
+- Render region `virginia`, next to Neon's us-east-1.
+- `NEXT_PUBLIC_SITE_URL` is the `metadataBase` for Open Graph previews.
+- Auth rate limit stays 10/min per IP (spec); configurable via `AUTH_RATE_LIMIT_PER_MINUTE`, raised
+  only in E2E and load tests where every user shares one IP.
 
-## Blockers
-- Neon authorization pending in the browser (the CLI times out after 10 minutes).
+## Blockers (need the owner)
+1. **Render:** create the Blueprint from `render.yaml` and paste the secrets
+   (steps in CONTRIBUTING → Deployment).
+2. **Vercel:** import the repo with root `frontend/`; set `API_URL` and `NEXT_PUBLIC_SITE_URL`.
+3. **After both deploys:**
+   - `gh secret set API_BASE_URL`, `JOBS_SECRET` and `WEB_BASE_URL`;
+   - run `demo-reset`;
+   - verify production (smoke, Playwright, `verify-ledger`, `job_runs`).

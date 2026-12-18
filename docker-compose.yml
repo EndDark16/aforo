@@ -2,7 +2,7 @@ name: aforo
 
 services:
   db:
-    image: postgres:16
+    image: postgres:18
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -10,7 +10,8 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18 (same major version as Neon).
+      - pgdata18:/var/lib/postgresql
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d aforo"]
@@ -54,4 +55,4 @@ services:
       retries: 40
 
 volumes:
-  pgdata:
+  pgdata18:
