@@ -41,6 +41,38 @@ export async function signIn(
 }
 
 export async function signOut(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Salir" }).click();
+  // The previous route's layout can stay mounted (hidden) for a moment after a client-side
+  // navigation, so only the visible button counts.
+  const button = page
+    .getByRole("button", { name: "Salir" })
+    .filter({ visible: true });
+  await expect(button).toHaveCount(1);
+  await button.click();
   await expect(page).toHaveURL(/\/ingresar$/);
+}
+
+/**
+ * Follow an in-app navigation link by its label, opening the side menu when the link is not on
+ * screen (phones). In-app navigation keeps the session in memory: no extra token refresh.
+ */
+export async function navTo(page: Page, label: string): Promise<void> {
+  // A menu that is still closing would offer links that vanish under the click.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const link = (scope: Locator) =>
+    scope
+      .getByRole("link", { name: label, exact: true })
+      .filter({ visible: true })
+      .first();
+  const onScreen = link(page.getByRole("navigation"));
+  if ((await onScreen.count()) > 0) {
+    await onScreen.click();
+    return;
+  }
+  await page
+    .getByRole("button", { name: "Abrir menú" })
+    .filter({ visible: true })
+    .click();
+  const menu = page.getByRole("dialog");
+  await expect(menu).toBeVisible();
+  await link(menu).click();
 }

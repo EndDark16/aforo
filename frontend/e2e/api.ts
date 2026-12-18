@@ -4,6 +4,9 @@ import { formatInTimeZone } from "date-fns-tz";
 /** The API itself (not the /api proxy): tests prepare data through it and drive the browser for the rest. */
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 export const PASSWORD = "una-clave-segura-1";
+/** Needed only by the e2e-smoke suite (purge and demo activity are internal, cron-only endpoints). */
+export const JOBS_SECRET = process.env.JOBS_SECRET ?? "";
+export const SMOKE_SLUG = "e2e-smoke";
 const TZ = "America/Bogota";
 
 export interface Actor {
@@ -58,8 +61,8 @@ function actorFrom(body: {
  */
 export async function createStudio(
   request: APIRequestContext,
+  slug: string = unique("e2e"),
 ): Promise<Fixture> {
-  const slug = unique("e2e");
   const owner = actorFrom(
     await call(request, "POST", "/v1/auth/register-studio", {
       data: {
@@ -67,7 +70,7 @@ export async function createStudio(
         studio_slug: slug,
         owner: {
           full_name: "Dueña E2E",
-          email: `${slug}.owner@example.com`,
+          email: `${unique(slug)}.owner@example.com`,
           password: PASSWORD,
         },
       },
@@ -219,4 +222,60 @@ export async function getStatus(
     headers: { Authorization: `Bearer ${token}` },
   });
   return response.status();
+}
+
+function jobsHeaders(): Record<string, string> {
+  expect(
+    JOBS_SECRET,
+    "JOBS_SECRET is required by the e2e-smoke suite",
+  ).not.toBe("");
+  return { "X-Jobs-Secret": JOBS_SECRET };
+}
+
+/** Wipe the throwaway production studio (the API refuses to purge any other slug). */
+export async function purgeSmokeStudio(
+  request: APIRequestContext,
+): Promise<void> {
+  const response = await request.post(
+    `${API_URL}/internal/jobs/purge-e2e-smoke`,
+    { headers: jobsHeaders() },
+  );
+  expect(response.status(), await response.text()).toBe(200);
+}
+
+/** Rows that people created in pulso-demo since a moment, by kind. */
+export async function demoActivity(
+  request: APIRequestContext,
+  since: string,
+): Promise<Record<string, number>> {
+  const response = await request.get(
+    `${API_URL}/internal/demo-activity?since=${encodeURIComponent(since)}`,
+    { headers: jobsHeaders() },
+  );
+  expect(response.status(), await response.text()).toBe(200);
+  return (await response.json()) as Record<string, number>;
+}
+
+/** Sign in with the coach's temporary password and replace it, as the coach would on day one. */
+export async function activateCoach(
+  request: APIRequestContext,
+  slug: string,
+  coach: { email: string; temporary: string },
+): Promise<void> {
+  const login = await call<{ access_token: string }>(
+    request,
+    "POST",
+    "/v1/auth/login",
+    {
+      data: {
+        studio_slug: slug,
+        email: coach.email,
+        password: coach.temporary,
+      },
+    },
+  );
+  await call(request, "POST", "/v1/auth/change-password", {
+    token: login.access_token,
+    data: { current_password: coach.temporary, new_password: PASSWORD },
+  });
 }

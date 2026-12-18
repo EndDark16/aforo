@@ -12,7 +12,7 @@ from app.core.logging import get_logger
 from app.modules.attendance import service as attendance
 from app.modules.credits import service as credits
 from app.modules.jobs import repository
-from app.modules.jobs.domain import IDEMPOTENCY_TTL, JobName
+from app.modules.jobs.domain import E2E_SMOKE_SLUG, IDEMPOTENCY_TTL, JobName
 from app.modules.jobs.schemas import JobRunOut
 from app.modules.waitlist import service as waitlist
 
@@ -55,6 +55,9 @@ async def _execute(db: Database, name: JobName, now: datetime, demo_reset: DemoR
         if demo_reset is None:
             raise RuntimeError("Demo mode is disabled")
         return await demo_reset()
+    if name is JobName.PURGE_E2E_SMOKE:
+        async with db.tenant(None) as uow:
+            return await repository.purge_studio(uow, E2E_SMOKE_SLUG)
     sweep = _PER_STUDIO[name]
     total = 0
     for studio_id in await _studio_ids(db):
@@ -79,3 +82,8 @@ async def run(db: Database, name: JobName, clock: Clock, *, demo_reset: DemoRese
         await repository.finish_run(uow, run_id, status="succeeded", items=items, error=None, now=clock.now())
     log.info("job.finished", job=name.value, items=items)
     return JobRunOut(id=run_id, name=name.value, status="succeeded", items=items, started_at=now)
+
+
+async def demo_activity(db: Database, since: datetime) -> dict[str, int]:
+    async with db.tenant(None) as uow:
+        return await repository.demo_activity(uow, since)

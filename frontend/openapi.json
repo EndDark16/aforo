@@ -4425,6 +4425,71 @@
         }
       }
     },
+    "/internal/demo-activity": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Rows people created in the demo studio since a moment (cron only, X-Jobs-Secret required)",
+        "operationId": "demo_activity_internal_demo_activity_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "ISO 8601 timestamp with time zone",
+              "title": "Since"
+            },
+            "description": "ISO 8601 timestamp with time zone"
+          },
+          {
+            "name": "x-jobs-secret",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Jobs-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Demo Activity Internal Demo Activity Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [

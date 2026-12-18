@@ -8,7 +8,7 @@ the web app's types are generated from it (`npm run gen:api`).
 ## Conventions
 
 **Base path.** Everything is under `/v1`, except `/health`, `/ready`, `/docs` and the cron
-endpoints under `/internal/jobs`. The web app reaches the API through its own `/api` prefix
+endpoints under `/internal`. The web app reaches the API through its own `/api` prefix
 ([ADR 0007](adr/0007-next-proxy-first-party-cookies.md)).
 
 **Authentication.**
@@ -192,6 +192,7 @@ email in that studio for 15 minutes (`423 ACCOUNT_LOCKED`).
 | Method | Path | Summary |
 |---|---|---|
 | `POST` | `/internal/jobs/{name}` | Run a sweep (cron only, X-Jobs-Secret required) |
+| `GET` | `/internal/demo-activity` | Rows people created in the demo studio since a moment (cron only, X-Jobs-Secret required) |
 
 ### Operations
 
