@@ -20,7 +20,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.core.clock import Clock, SystemClock
 from app.core.config import Settings, get_settings
 from app.core.db import Database
-from app.core.errors import PROBLEM_JSON, AppError
+from app.core.errors import AppError
+from app.core.errors import problem_response as _problem
 from app.core.logging import configure_logging, get_logger
 from app.core.outbox import OutboxDispatcher
 from app.core.rate_limit import LoginLockout, SlidingWindowLimiter
@@ -51,16 +52,6 @@ Aforo is a multi-tenant booking API for boutique fitness studios.
 * Authenticate with `Authorization: Bearer <access token>`; the refresh token travels in an
   HttpOnly cookie through the web app's proxy.
 """
-
-
-def _problem(error: AppError, request_id: str | None = None) -> JSONResponse:
-    body = error.to_problem()
-    if request_id and error.status >= 500:
-        body["request_id"] = request_id
-    headers = {}
-    if error.code == "RATE_LIMITED" and "retry_after" in error.extra:
-        headers["Retry-After"] = str(error.extra["retry_after"])
-    return JSONResponse(status_code=error.status, content=body, media_type=PROBLEM_JSON, headers=headers)
 
 
 def _install_handlers(app: FastAPI) -> None:

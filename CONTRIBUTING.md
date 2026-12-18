@@ -145,13 +145,17 @@ repository, never printed.
 3. Apply. The first deploy builds the image, runs migrations and starts the API. Check
    `https://<service>.onrender.com/ready`.
 
+The live deployment uses `https://aforo-api-5rzb.onrender.com` (API) and
+`https://aforo-reservas-one.vercel.app` (web); substitute your own service and project names.
+
 ### 3. Web (Vercel)
 
 1. **Add New → Project**, import the repository, and set **Root Directory** to `frontend`. Next.js
    is detected.
 2. Environment variables (Production):
    - `API_URL=https://<service>.onrender.com`
-   - `NEXT_PUBLIC_SITE_URL=https://<project>.vercel.app`
+   - `NEXT_PUBLIC_SITE_URL=https://<project>.vercel.app` (Production only; it is used for Open
+     Graph URLs)
 3. Deploy, then copy the URL into Render's `FRONTEND_ORIGIN` (this restarts the API).
 
 ### 4. GitHub

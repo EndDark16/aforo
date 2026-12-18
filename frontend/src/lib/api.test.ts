@@ -37,7 +37,14 @@ let fetchMock: ReturnType<
   typeof vi.fn<(...args: FetchArgs) => Promise<Response>>
 >;
 
+function setHint(present: boolean) {
+  document.cookie = present
+    ? "aforo_session=1; path=/"
+    : "aforo_session=; path=/; max-age=0";
+}
+
 beforeEach(() => {
+  setHint(true);
   fetchMock = vi.fn<(...args: FetchArgs) => Promise<Response>>();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -143,6 +150,28 @@ describe("api()", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("skips the silent refresh for anonymous visitors (no session hint cookie)", async () => {
+    setHint(false);
+    const { refreshSession, api } = await freshApi();
+    await expect(refreshSession()).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    await expect(api("/v1/public", { auth: false })).resolves.toEqual({
+      ok: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/public");
+  });
+
+  it("forgets an in-memory token when the hint cookie is gone", async () => {
+    const { refreshSession, hasAccessToken, setSession } = await freshApi();
+    setSession(SESSION as never);
+    setHint(false);
+    await expect(refreshSession()).resolves.toBeNull();
+    expect(hasAccessToken()).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("notifies listeners and forgets the token when the refresh is rejected", async () => {
