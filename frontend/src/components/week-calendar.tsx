@@ -17,6 +17,8 @@ import { WEEKDAY_LETTERS, splitDay } from "@/lib/calendar";
 import {
   capitalize,
   fmt,
+  formatDay,
+  formatRange,
   formatTime,
   localDateKey,
   weekDays,
@@ -66,7 +68,7 @@ function statusBadge(session: ClassSession, staff: boolean, now: number) {
   }
   const label = staff
     ? `${session.booked_count}/${session.capacity}`
-    : `${session.spots_left} de ${session.capacity} cupos`;
+    : `${session.spots_left} ${session.spots_left === 1 ? "libre" : "libres"}`; // audit P2
   // A count, not a state: plain outline, amber when only a couple of spots are left.
   return session.spots_left <= 2 ? (
     <StatusBadge tone="warning">{label}</StatusBadge>
@@ -144,8 +146,9 @@ export function WeekCalendar({
         </Button>
         <div className="text-center">
           <p className="font-medium">
-            {capitalize(fmt(start, timezone, "d MMM"))} –{" "}
-            {fmt(new Date(end.getTime() - 1), timezone, "d MMM yyyy")}
+            {capitalize(
+              formatRange(start, new Date(end.getTime() - 1), timezone),
+            )}
           </p>
           {offset !== 0 ? (
             <button
@@ -183,7 +186,7 @@ export function WeekCalendar({
                 key={key}
                 type="button"
                 aria-pressed={selected}
-                aria-label={`${capitalize(fmt(day, timezone, "EEEE d 'de' MMMM"))}${isToday ? ", hoy" : ""}`}
+                aria-label={`${capitalize(formatDay(day, timezone))}${isToday ? ", hoy" : ""}`}
                 onClick={() => setPicked({ offset, key })}
                 className={cn(
                   "flex flex-col items-center rounded-lg py-1.5 text-xs transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
@@ -236,7 +239,7 @@ export function WeekCalendar({
                     key === todayKey && "text-primary",
                   )}
                 >
-                  {capitalize(fmt(day, timezone, "EEEE d 'de' MMMM"))}
+                  {capitalize(formatDay(day, timezone))}
                   {key === todayKey ? " · Hoy" : ""}
                 </h2>
                 <DayClasses

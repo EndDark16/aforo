@@ -29,6 +29,7 @@ import {
   WEEKDAYS,
   formatCOP,
   formatCOPShort,
+  formatHour,
   formatShortDay,
   percentChange,
 } from "@/lib/format";
@@ -137,7 +138,7 @@ function Heatmap({ data }: { data: Occupancy }) {
       >
         <thead>
           <tr>
-            <th className="w-9 sm:w-12" />
+            <th className="w-12 sm:w-16" />
             {WEEKDAYS.map((d) => (
               <th
                 key={d}
@@ -156,7 +157,7 @@ function Heatmap({ data }: { data: Occupancy }) {
                 scope="row"
                 className="pr-1 text-right font-medium text-muted-foreground"
               >
-                {h}:00
+                {formatHour(h)}
               </th>
               {WEEKDAYS.map((_, wd) => {
                 const c = cell(wd, h);

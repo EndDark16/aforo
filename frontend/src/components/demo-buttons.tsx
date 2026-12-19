@@ -18,19 +18,19 @@ const OPTIONS: {
 }[] = [
   {
     role: "client",
-    label: "Entrar como cliente",
+    label: "Entrar como Valentina · cliente",
     hint: "Reserva, cancela y usa la lista de espera",
     icon: UserRound,
   },
   {
     role: "coach",
-    label: "Entrar como coach",
+    label: "Entrar como Andrés · coach",
     hint: "Toma asistencia y vende paquetes",
     icon: Dumbbell,
   },
   {
     role: "owner",
-    label: "Entrar como dueña",
+    label: "Entrar como Laura · dueña",
     hint: "Panel, reportes y configuración",
     icon: LineChart,
   },

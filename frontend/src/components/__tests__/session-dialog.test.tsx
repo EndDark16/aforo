@@ -211,7 +211,7 @@ describe("SessionDialog", () => {
     renderDialog(session({ booking_opens_at: "2026-12-18T12:00:00Z" }));
     expect(
       screen.getByText(
-        /Las reservas abren el viernes 18 de diciembre a las 7:00 a\. m\./,
+        /Las reservas abren el vie 18 dic a las 7:00 a\. m\./,
       ),
     ).toBeInTheDocument();
   });

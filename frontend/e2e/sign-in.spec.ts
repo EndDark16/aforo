@@ -99,7 +99,7 @@ for (const role of ["cliente", "coach", "dueña"] as const) {
     await enterDemo(page, role);
     await signOut(page, /\/$/);
     await expect(
-      page.getByRole("button", { name: /Entrar como cliente/ }),
+      page.getByRole("button", { name: /Entrar como .* · cliente/ }),
     ).toBeVisible();
     // Stays there: nothing sends the visitor on to the sign-in page afterwards.
     await page.waitForTimeout(500);

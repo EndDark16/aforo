@@ -5,7 +5,7 @@ export type DemoRole = "cliente" | "coach" | "dueña";
 export async function enterDemo(page: Page, role: DemoRole): Promise<void> {
   await page.goto("/");
   await page
-    .getByRole("button", { name: new RegExp(`Entrar como ${role}`) })
+    .getByRole("button", { name: new RegExp(`Entrar como .* · ${role}`) })
     .click();
   const home =
     role === "cliente"
@@ -16,11 +16,11 @@ export async function enterDemo(page: Page, role: DemoRole): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`${home}$`));
 }
 
-/** The first card in the calendar that can still be booked (shows "N cupos"). */
+/** The first card in the calendar that can still be booked (shows "N libres"). */
 export function openClass(page: Page): Locator {
   return page
     .getByTestId("session-card")
-    .filter({ hasText: /\d+ de \d+ cupos$/ })
+    .filter({ hasText: /\d+ libres?$/ })
     .first();
 }
 
