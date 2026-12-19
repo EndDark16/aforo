@@ -18,8 +18,8 @@ v1.0.0 is published and running in production.
 | 4 | C4, C5: StatusBadge, mobile card tables | Done | #38 |
 | 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | Done | #39 |
 | 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | Done | #40 |
-| 7 | I13–I17: dashboard, schedule, audit, settings, packages | In review | #41 |
-| 8 | P1–P7 | Pending | — |
+| 7 | I13–I17: dashboard, schedule, audit, settings, packages | Done | #41 |
+| 8 | P1–P7: titles, free spots, dates, demo names, home, empty states, tone and focus | In review | — |
 | 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Pending | — |
 
 Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/before/`, captured with
@@ -126,6 +126,21 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   stops at 72 hours, like the API.
 - **I17.** Packages keep only the "A la venta" switch; an off package is shaded and says "No
   disponible a la venta".
+- **P1.** `PageHeader` and `AuthCard` name the tab: "Reservar clase · Pulso Studio (demo) · Aforo",
+  "Ingresar · Aforo". A `MutationObserver` keeps it over the metadata title Next streams in later.
+- **P2.** Client calendar badges say "4 libres"; full classes keep "Llena · 3 en espera".
+- **P3.** Every date and time goes through `lib/format.ts`: `formatAt` for sentences ("sáb 19 dic a
+  las 6:00 a. m."), `formatRange`, `formatHour` (heat map) and `formatClock` (schedule).
+- **P4.** Demo buttons name the person: "Entrar como Valentina · cliente", "Andrés · coach", "Laura ·
+  dueña".
+- **P5.** The home page shows the product first (pitch, demo buttons, real captures at 375 and 1366
+  px, what each role does) and "Cómo está construido" with the five challenges below. The captures
+  are taken with `FULL_PAGE=0` from the screenshot script; `devIndicators: false` hides the Next dev
+  badge in them and in phone tests.
+- **P6.** `EmptyState` takes an optional `action` link; every list says what to do next.
+- **P7.** Toasts end with a period and use the same words for the same event. Dialogs, alert
+  dialogs and sheets return focus to the element that opened them, or to the page heading when it is
+  gone (`useReturnFocus`).
 - **CI.** The studio purge locks the studio's outbox events first (migration 0005), so a dispatcher
   batch still writing notifications no longer makes the smoke wipe fail.
 
