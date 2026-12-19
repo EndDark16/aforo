@@ -43,7 +43,7 @@ function Offer({ offer }: { offer: MyWaitlist }) {
       api<WaitlistEntry>(`/v1/waitlist/${offer.id}/decline`, {
         method: "POST",
       }),
-    success: "Rechazaste el cupo. Pasa a la siguiente persona.",
+    success: "Rechazaste el cupo. Se ofrecerá a la siguiente persona.",
     invalidate: CLIENT_CHANGES,
   });
   const busy = accept.isPending || decline.isPending;

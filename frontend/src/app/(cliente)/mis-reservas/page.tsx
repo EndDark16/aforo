@@ -97,7 +97,7 @@ function WaitlistRow({ entry }: { entry: MyWaitlist }) {
       }),
     success:
       entry.status === "offered"
-        ? "Rechazaste el cupo."
+        ? "Rechazaste el cupo. Se ofrecerá a la siguiente persona."
         : "Saliste de la lista de espera.",
     invalidate: CLIENT_CHANGES,
   });
@@ -205,7 +205,10 @@ export default function MyBookingsPage() {
         </TabsList>
         <TabsContent value="upcoming" className="mt-4 space-y-2">
           {upcoming.length === 0 ? (
-            <EmptyState title="No tienes reservas próximas." />
+            <EmptyState
+              title="No tienes reservas próximas."
+              action={{ label: "Reservar una clase", href: "/reservar" }}
+            />
           ) : null}
           {upcoming.map((b) => (
             <BookingRow
@@ -218,7 +221,10 @@ export default function MyBookingsPage() {
         </TabsContent>
         <TabsContent value="waitlist" className="mt-4 space-y-2">
           {entries.length === 0 ? (
-            <EmptyState title="No estás en ninguna lista de espera." />
+            <EmptyState title="No estás en ninguna lista de espera.">
+              Cuando una clase está llena, ábrela en el calendario y únete a su
+              lista.
+            </EmptyState>
           ) : null}
           {entries.map((e) => (
             <WaitlistRow key={e.id} entry={e} />
@@ -237,7 +243,9 @@ export default function MyBookingsPage() {
             }
           />
           {bookings.data.past.length === 0 ? (
-            <EmptyState title="Aún no tienes historial." />
+            <EmptyState title="Aún no tienes historial.">
+              Tus clases pasadas y canceladas aparecen aquí.
+            </EmptyState>
           ) : null}
         </TabsContent>
       </Tabs>

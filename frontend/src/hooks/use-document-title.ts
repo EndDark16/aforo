@@ -13,7 +13,19 @@ export function useDocumentTitle(title: string | null | undefined): void {
   const studio = me?.studio.name;
   useEffect(() => {
     if (!title) return;
-    document.title = [title, studio, "Aforo"].filter(Boolean).join(" · ");
+    const wanted = [title, studio, "Aforo"].filter(Boolean).join(" · ");
+    const apply = () => {
+      if (document.title !== wanted) document.title = wanted;
+    };
+    apply();
+    // Next streams the route's metadata title in after the page renders; keep ours on top of it.
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    return () => observer.disconnect();
   }, [title, studio]);
 }
 

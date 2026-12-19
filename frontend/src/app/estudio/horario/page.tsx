@@ -422,7 +422,9 @@ function Catalog() {
           </CardHeader>
           <CardContent className="space-y-2">
             {types.data.length === 0 ? (
-              <EmptyState title="Crea tu primer tipo de clase." />
+              <EmptyState title="Crea tu primer tipo de clase.">
+                Usa «Tipo de clase»: nombre, cupo y duración.
+              </EmptyState>
             ) : null}
             {types.data.map((t) => (
               <div
@@ -456,7 +458,9 @@ function Catalog() {
           </CardHeader>
           <CardContent>
             {templates.data.length === 0 ? (
-              <EmptyState title="Aún no hay horarios." />
+              <EmptyState title="Aún no hay horarios.">
+                Agrega uno con «Horario» y luego publica las clases arriba.
+              </EmptyState>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {WEEKDAYS.map((day, wd) => {

@@ -18,6 +18,8 @@ const VIEWPORTS = [
 const SCHEDULE = process.env.SCHEDULE_ROUTE ?? "/estudio/horario";
 // Optional comma-separated list of captures to take, e.g. ONLY=cliente-reservar,duena-panel
 const ONLY = process.env.ONLY?.split(",").filter(Boolean);
+// FULL_PAGE=0 keeps only what fits on the screen, for the product images of the home page.
+const FULL_PAGE = process.env.FULL_PAGE !== "0";
 
 const ROLES = {
   anonimo: {
@@ -126,7 +128,7 @@ for (const viewport of VIEWPORTS) {
       const file = path.join(dir, `${roleName}-${slugFor(route)}.jpg`);
       await page.screenshot({
         path: file,
-        fullPage: true,
+        fullPage: FULL_PAGE,
         type: "jpeg",
         quality: 70,
       });

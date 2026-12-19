@@ -84,7 +84,7 @@ export function WeekCalendar({
   onSelect: (session: ClassSession) => void;
   staff?: boolean;
 }) {
-  const { timezone } = useAuth();
+  const { timezone, role } = useAuth();
   const [offset, setOffset] = useState(0);
   const start = useMemo(
     () =>
@@ -217,7 +217,20 @@ export function WeekCalendar({
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (query.data ?? []).length === 0 ? (
-        <EmptyState title="No hay clases programadas esta semana." />
+        <EmptyState
+          title="No hay clases programadas esta semana."
+          action={
+            role === "owner"
+              ? { label: "Ir al horario", href: "/estudio/horario" }
+              : undefined
+          }
+        >
+          {staff
+            ? role === "owner"
+              ? "Publica las clases desde el horario semanal."
+              : "La dueña del estudio publica las clases desde el horario."
+            : "Mira la semana siguiente con la flecha de arriba."}
+        </EmptyState>
       ) : (
         <div className="space-y-5">
           {visibleDays.map((day) => {

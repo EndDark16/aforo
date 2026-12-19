@@ -210,9 +210,7 @@ describe("SessionDialog", () => {
   it("says when booking opens for classes too far ahead", () => {
     renderDialog(session({ booking_opens_at: "2026-12-18T12:00:00Z" }));
     expect(
-      screen.getByText(
-        /Las reservas abren el vie 18 dic a las 7:00 a\. m\./,
-      ),
+      screen.getByText(/Las reservas abren el vie 18 dic a las 7:00 a\. m\./),
     ).toBeInTheDocument();
   });
 
