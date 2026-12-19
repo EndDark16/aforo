@@ -71,14 +71,19 @@ export async function navTo(page: Page, label: string): Promise<void> {
       .filter({ visible: true })
       .first();
   const onScreen = link(page.getByRole("navigation"));
+  const menuButton = page
+    .getByRole("button", { name: "Abrir menú" })
+    .filter({ visible: true });
+  // count() does not wait: let the shell render before deciding where the link lives.
+  // On a phone the bottom bar shows its links and the menu holds only the rest.
+  await expect(
+    page.getByRole("navigation").filter({ visible: true }).first(),
+  ).toBeVisible();
   if ((await onScreen.count()) > 0) {
     await onScreen.click();
     return;
   }
-  await page
-    .getByRole("button", { name: "Abrir menú" })
-    .filter({ visible: true })
-    .click();
+  await menuButton.click();
   const menu = page.getByRole("dialog");
   await expect(menu).toBeVisible();
   await link(menu).click();
