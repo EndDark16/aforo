@@ -19,7 +19,7 @@ v1.0.0 is published and running in production.
 | 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | Done | #39 |
 | 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | Done | #40 |
 | 7 | I13–I17: dashboard, schedule, audit, settings, packages | Done | #41 |
-| 8 | P1–P7: titles, free spots, dates, demo names, home, empty states, tone and focus | In review | — |
+| 8 | P1–P7: titles, free spots, dates, demo names, home, empty states, tone and focus | In review | #42 |
 | 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Pending | — |
 
 Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/before/`, captured with
