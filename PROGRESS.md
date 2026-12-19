@@ -16,8 +16,8 @@ v1.0.0 is published and running in production.
 | 2 | C1: calendar opens on today | Done | #36 |
 | 3 | C3: realistic six-month seed | Done | #37 |
 | 4 | C4, C5: StatusBadge, mobile card tables | Done | #38 |
-| 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | In review | — |
-| 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | In review | — |
+| 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | Done | #39 |
+| 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | In review | #40 |
 | 7 | I13–I17 | Pending | — |
 | 8 | P1–P7 | Pending | — |
 | 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Pending | — |
