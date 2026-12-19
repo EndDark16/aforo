@@ -39,6 +39,7 @@ export function ResponsiveTable<T>({
   label,
   layout = "auto",
   inset = true,
+  rowClassName,
 }: {
   rows: T[];
   rowKey: (row: T) => string;
@@ -49,6 +50,8 @@ export function ResponsiveTable<T>({
   layout?: "auto" | "cards";
   /** Pads the cards, for lists drawn inside a bordered box; off inside an already padded card. */
   inset?: boolean;
+  /** Classes for each row or card, e.g. `relative` for a row that is one big link. */
+  rowClassName?: string;
 }) {
   const phone = useMediaQuery("(max-width: 639px)");
   if (phone || layout === "cards") {
@@ -58,7 +61,10 @@ export function ResponsiveTable<T>({
     return (
       <ul aria-label={label} className="divide-y">
         {rows.map((row) => (
-          <li key={rowKey(row)} className={cn("py-3 text-sm", inset && "px-4")}>
+          <li
+            key={rowKey(row)}
+            className={cn("py-3 text-sm", inset && "px-4", rowClassName)}
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 font-medium break-words">
                 {title.map((c) => (
@@ -103,7 +109,7 @@ export function ResponsiveTable<T>({
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
-          <TableRow key={rowKey(row)}>
+          <TableRow key={rowKey(row)} className={rowClassName}>
             {columns.map((c) => (
               <TableCell key={c.header} className={cn(c.className)}>
                 {c.cell(row)}

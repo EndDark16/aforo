@@ -329,3 +329,19 @@ def test_demo_moments_fall_in_opening_hours() -> None:
         assert RECEPTION_HOURS[0] <= sold.astimezone(tz).hour < RECEPTION_HOURS[1]
     # Booking closes an hour before class: nothing fits in a window that ends sooner.
     assert booking_moment(starts, not_before=starts - timedelta(minutes=30), not_after=starts, tz=tz, rng=rng) is None
+
+
+def test_booking_email_says_until_when_it_can_be_cancelled() -> None:
+    email = render(
+        "booking.confirmed",
+        {
+            "starts_at": datetime(2026, 3, 3, 11, 0, tzinfo=UTC),
+            "late_cancel_from": datetime(2026, 3, 3, 5, 0, tzinfo=UTC),
+            "class_name": "Yoga",
+        },
+        name="Ana",
+        studio="S",
+        timezone="America/Bogota",
+    )
+    assert email is not None
+    assert "Puedes cancelar sin perder el crédito hasta el martes 3 de marzo, 12:00 a. m." in email.body_text

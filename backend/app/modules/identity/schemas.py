@@ -84,6 +84,9 @@ class MeOut(BaseModel):
     blocked_until: datetime | None
     credits_available: int
     is_demo: bool
+    # The studio rules a client is told about when booking or joining a waitlist (audit I9, I10).
+    cancel_cutoff_hours: int = 6
+    offer_ttl_minutes: int = 30
 
 
 class CoachCreateIn(_Strict):

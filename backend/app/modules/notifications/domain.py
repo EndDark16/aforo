@@ -69,7 +69,12 @@ def render(event_type: str, payload: dict[str, Any], *, name: str, studio: str, 
         lines = [
             greeting,
             f"Tu cupo en {klass} el {when} está confirmado.",
-            "Si no puedes ir, cancela a tiempo para recuperar tu crédito.",
+            (
+                "Puedes cancelar sin perder el crédito hasta el "
+                f"{format_local(_parse(payload['late_cancel_from']), timezone)}."
+                if "late_cancel_from" in payload
+                else "Si no puedes ir, cancela a tiempo para recuperar tu crédito."
+            ),
         ]
     elif event_type == "booking.cancelled":
         subject = f"Reserva cancelada: {klass}"

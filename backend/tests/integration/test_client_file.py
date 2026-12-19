@@ -117,3 +117,15 @@ async def test_each_lot_names_its_package_and_purchase_date(client: httpx.AsyncC
     lots = (await client.get("/v1/me/credits", headers=member.headers)).json()["lots"]
     assert lots[0]["package_name"].startswith("Paquete")
     assert lots[0]["purchased_at"] == sale["created_at"]
+
+
+async def test_me_tells_the_client_the_studio_rules(client: httpx.AsyncClient) -> None:
+    studio = await helpers.ready_studio(client)
+    patched = await client.patch(
+        "/v1/studio", headers=studio.owner.headers, json={"policies": {"offer_ttl_minutes": 45}}
+    )
+    assert patched.status_code == 200, patched.text
+    member = await helpers.register_client(client, studio)
+    me = (await client.get("/v1/me", headers=member.headers)).json()
+    assert me["offer_ttl_minutes"] == 45
+    assert me["cancel_cutoff_hours"] == 6

@@ -6265,6 +6265,16 @@
           "is_demo": {
             "type": "boolean",
             "title": "Is Demo"
+          },
+          "cancel_cutoff_hours": {
+            "type": "integer",
+            "title": "Cancel Cutoff Hours",
+            "default": 6
+          },
+          "offer_ttl_minutes": {
+            "type": "integer",
+            "title": "Offer Ttl Minutes",
+            "default": 30
           }
         },
         "type": "object",

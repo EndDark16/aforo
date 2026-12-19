@@ -40,7 +40,7 @@ export default function ClientsPage() {
         />
         <Input
           className="pl-9"
-          placeholder="Buscar por nombre o correo"
+          placeholder="Buscar por nombre, correo o celular"
           aria-label="Buscar clientes"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -67,17 +67,22 @@ export default function ClientsPage() {
             label="Clientes"
             rows={clients.items}
             rowKey={(c) => c.user_id}
+            // The whole row opens the file: the name's link stretches over it (audit I8).
+            rowClassName="relative hover:bg-muted/50"
             columns={[
               {
                 header: "Nombre",
                 card: "title",
                 cell: (c) => (
-                  <Link
-                    href={`/estudio/clientes/${c.user_id}`}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    {c.full_name}
-                  </Link>
+                  <>
+                    <Link
+                      href={`/estudio/clientes/${c.user_id}`}
+                      className="font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                    >
+                      {c.full_name}
+                    </Link>
+                    <MemberStatus member={c} now={now} timezone={timezone} />
+                  </>
                 ),
               },
               {
@@ -86,24 +91,32 @@ export default function ClientsPage() {
                 cell: (c) => c.email,
               },
               {
-                header: "Celular",
-                className: "hidden sm:table-cell",
-                cell: (c) => c.phone ?? "—",
+                header: "Créditos",
+                card: "value",
+                className: "tabular-nums",
+                cell: (c) => c.credits_available ?? 0,
+                cardCell: (c) =>
+                  `${c.credits_available ?? 0} ${c.credits_available === 1 ? "crédito" : "créditos"}`,
               },
               {
-                header: "Estado",
-                card: "value",
+                header: "Próximo vencimiento",
                 cell: (c) =>
-                  c.blocked_until && new Date(c.blocked_until) > now ? (
-                    <StatusBadge kind="member" status="blocked">
-                      Bloqueado hasta{" "}
-                      {formatShortDay(c.blocked_until, timezone)}
-                    </StatusBadge>
-                  ) : c.active ? (
-                    <StatusBadge kind="member" status="active" />
-                  ) : (
-                    <StatusBadge kind="member" status="inactive" />
-                  ),
+                  c.next_expiry ? formatShortDay(c.next_expiry, timezone) : "—",
+                cardCell: (c) =>
+                  c.next_expiry
+                    ? `Vencen el ${formatShortDay(c.next_expiry, timezone)}`
+                    : "Sin créditos vigentes",
+              },
+              {
+                header: "Última visita",
+                cell: (c) =>
+                  c.last_visit
+                    ? formatShortDay(c.last_visit, timezone)
+                    : "Nunca",
+                cardCell: (c) =>
+                  c.last_visit
+                    ? `Última visita el ${formatShortDay(c.last_visit, timezone)}`
+                    : "Aún no ha venido",
               },
             ]}
           />
@@ -121,4 +134,25 @@ export default function ClientsPage() {
       ) : null}
     </>
   );
+}
+
+/** Only what is out of the ordinary: an active client needs no label (audit I8). */
+function MemberStatus({
+  member,
+  now,
+  timezone,
+}: {
+  member: Member;
+  now: Date;
+  timezone: string;
+}) {
+  if (member.blocked_until && new Date(member.blocked_until) > now)
+    return (
+      <StatusBadge kind="member" status="blocked" className="ml-2">
+        Bloqueada hasta {formatShortDay(member.blocked_until, timezone)}
+      </StatusBadge>
+    );
+  if (!member.active)
+    return <StatusBadge kind="member" status="inactive" className="ml-2" />;
+  return null;
 }

@@ -2,6 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { CancelBookingButton } from "@/components/bookings/cancel-booking";
+import { MoreHistory } from "@/components/bookings/more-history";
 import { StatusBadge } from "@/components/status-badge";
 import { Countdown } from "@/components/client/countdown";
 import {
@@ -10,23 +12,14 @@ import {
   LoadingRows,
   PageHeader,
 } from "@/components/states";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAction } from "@/hooks/use-action";
+import { useNow } from "@/hooks/use-now";
 import { api, newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { cancelDeadline, cancelsLate, historyNote } from "@/lib/booking";
 import { capitalize, formatDateTime } from "@/lib/format";
 import { CLIENT_CHANGES, qk } from "@/lib/queries";
 import type {
@@ -48,9 +41,12 @@ function BookingRow({
   busy?: boolean;
 }) {
   const { timezone } = useAuth();
-  const late = booking.late_cancel_from
-    ? new Date() >= new Date(booking.late_cancel_from)
-    : false;
+  const now = useNow(30_000);
+  const note = historyNote(booking.status);
+  const deadline =
+    onCancel && !cancelsLate(booking, now)
+      ? cancelDeadline(booking, timezone)
+      : null;
   return (
     <Card data-testid="booking-row">
       <CardContent className="flex flex-wrap items-center gap-3">
@@ -65,36 +61,18 @@ function BookingRow({
             {capitalize(formatDateTime(booking.starts_at, timezone))}
             {booking.coach_name ? ` · ${booking.coach_name}` : ""}
           </p>
+          {note ? <p className="text-sm">{note}</p> : null}
+          {deadline ? (
+            <p className="text-xs text-muted-foreground">{deadline}</p>
+          ) : null}
         </div>
-        <StatusBadge kind="booking" status={booking.status} />
+        {note ? null : <StatusBadge kind="booking" status={booking.status} />}
         {onCancel ? (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                size="sm"
-                variant={late ? "destructive" : "outline"}
-                disabled={busy}
-              >
-                {late ? "Cancelar sin devolución" : "Cancelar"}
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>¿Cancelar esta reserva?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {late
-                    ? "Ya pasó el límite de cancelación: liberas el cupo pero no se devuelve el crédito."
-                    : "Liberas el cupo y te devolvemos el crédito."}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Volver</AlertDialogCancel>
-                <AlertDialogAction onClick={onCancel}>
-                  Sí, cancelar
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <CancelBookingButton
+            booking={booking}
+            busy={busy}
+            onConfirm={onCancel}
+          />
         ) : null}
       </CardContent>
     </Card>
@@ -208,9 +186,8 @@ export default function MyBookingsPage() {
         onRetry={() => void bookings.refetch()}
       />
     );
-  const upcoming = bookings.data.upcoming.filter(
-    (b) => b.status === "confirmed",
-  );
+  // The API keeps "upcoming" to confirmed seats; the history is newest class first (I12).
+  const upcoming = bookings.data.upcoming;
   const entries = waitlist.data ?? [];
 
   return (
@@ -248,12 +225,17 @@ export default function MyBookingsPage() {
           ))}
         </TabsContent>
         <TabsContent value="past" className="mt-4 space-y-2">
-          {[
-            ...bookings.data.upcoming.filter((b) => b.status !== "confirmed"),
-            ...bookings.data.past,
-          ].map((b) => (
+          {bookings.data.past.map((b) => (
             <BookingRow key={b.id} booking={b} />
           ))}
+          <MoreHistory
+            key={bookings.data.past_next_cursor ?? "end"}
+            url="/v1/bookings/me/history"
+            cursor={bookings.data.past_next_cursor}
+            render={(more) =>
+              more.map((b) => <BookingRow key={b.id} booking={b} />)
+            }
+          />
           {bookings.data.past.length === 0 ? (
             <EmptyState title="Aún no tienes historial." />
           ) : null}

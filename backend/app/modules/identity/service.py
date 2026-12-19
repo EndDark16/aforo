@@ -436,6 +436,8 @@ async def me(db: Database, principal: Principal, *, clock: Clock) -> MeOut:
             blocked_until=member.blocked_until if member.blocked_until and member.blocked_until > now else None,
             credits_available=balance,
             is_demo=member.is_demo,
+            cancel_cutoff_hours=ctx.policies.cancel_cutoff_hours,
+            offer_ttl_minutes=ctx.policies.offer_ttl_minutes,
         )
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
 from app.core.clock import Clock
@@ -33,6 +34,11 @@ def make_handler(sender: EmailSender, clock: Clock) -> EventHandler:
             session = await catalog.get_session_out(uow, uuid.UUID(str(payload["session_id"])))
             payload.setdefault("class_name", session.class_name)
             payload.setdefault("starts_at", session.starts_at)
+            if event.type == "booking.confirmed":
+                # The deadline to cancel without losing the credit, said in the email (audit I9).
+                payload.setdefault(
+                    "late_cancel_from", session.starts_at - timedelta(hours=ctx.policies.cancel_cutoff_hours)
+                )
         email = render(event.type, payload, name=user.full_name, studio=ctx.name, timezone=ctx.timezone)
         if email is None:
             return

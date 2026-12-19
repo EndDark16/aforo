@@ -9,6 +9,10 @@ import { StatusBadge } from "@/components/status-badge";
 import { ErrorState, LoadingRows, PageHeader } from "@/components/states";
 import { ResetPasswordDialog } from "@/components/staff/reset-password-dialog";
 import { SellDialog } from "@/components/staff/sell-dialog";
+import { CancelBookingButton } from "@/components/bookings/cancel-booking";
+import { MoreHistory } from "@/components/bookings/more-history";
+import { useAction } from "@/hooks/use-action";
+import { groupLotsByExpiry, historyNote } from "@/lib/booking";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,20 +20,50 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { capitalize, formatDateTime, formatShortDay } from "@/lib/format";
 import { qk } from "@/lib/queries";
-import type { ClientDetail, MyBooking } from "@/lib/types";
+import type { CancelResult, ClientDetail, MyBooking } from "@/lib/types";
 
-function BookingList({ items, empty }: { items: MyBooking[]; empty: string }) {
+function BookingList({
+  items,
+  empty,
+  clientName,
+  onCancel,
+  busy,
+}: {
+  items: MyBooking[];
+  empty?: string;
+  clientName?: string;
+  onCancel?: (booking: MyBooking) => void;
+  busy?: boolean;
+}) {
   const { timezone } = useAuth();
   if (items.length === 0)
-    return <p className="text-sm text-muted-foreground">{empty}</p>;
+    return empty ? (
+      <p className="text-sm text-muted-foreground">{empty}</p>
+    ) : null;
   return (
-    <ul className="space-y-2 text-sm">
+    <ul className="divide-y text-sm" data-testid="client-bookings">
       {items.map((b) => (
-        <li key={b.id} className="flex items-center justify-between gap-2">
-          <span>
-            {b.class_name} · {capitalize(formatDateTime(b.starts_at, timezone))}
+        <li
+          key={b.id}
+          className="flex flex-wrap items-center justify-between gap-2 py-2"
+        >
+          <span className="min-w-0">
+            <span className="block font-medium">{b.class_name}</span>
+            <span className="block text-muted-foreground">
+              {capitalize(formatDateTime(b.starts_at, timezone))}
+              {historyNote(b.status) ? ` · ${historyNote(b.status)}` : ""}
+            </span>
           </span>
-          <StatusBadge kind="booking" status={b.status} />
+          {onCancel ? (
+            <CancelBookingButton
+              booking={b}
+              clientName={clientName}
+              busy={busy}
+              onConfirm={() => onCancel(b)}
+            />
+          ) : (
+            <StatusBadge kind="booking" status={b.status} />
+          )}
         </li>
       ))}
     </ul>
@@ -42,6 +76,17 @@ export default function ClientDetailPage() {
   const detail = useQuery({
     queryKey: qk.client(id),
     queryFn: () => api<ClientDetail>(`/v1/clients/${id}`),
+  });
+  const cancel = useAction({
+    run: (bookingId: string) =>
+      api<CancelResult>(`/v1/bookings/${bookingId}/cancel`, {
+        method: "POST",
+      }),
+    success: (r) =>
+      r.credit_refunded
+        ? "Reserva cancelada. El crédito volvió al cliente."
+        : "Reserva cancelada sin devolución del crédito.",
+    invalidate: [qk.client(id), qk.clients, qk.sessions],
   });
 
   if (detail.isPending) return <LoadingRows />;
@@ -104,14 +149,12 @@ export default function ClientDetailPage() {
               {credits.available}
             </p>
             <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-              {credits.lots
-                .filter((l) => !l.expired && l.remaining > 0)
-                .map((l) => (
-                  <li key={l.id}>
-                    {l.remaining} vencen el{" "}
-                    {formatShortDay(l.expires_at, timezone)}
-                  </li>
-                ))}
+              {groupLotsByExpiry(credits.lots, timezone).map((g) => (
+                <li key={g.key}>
+                  {g.remaining} {g.remaining === 1 ? "vence" : "vencen"} el{" "}
+                  {formatShortDay(g.expiresAt, timezone)}
+                </li>
+              ))}
             </ul>
           </CardContent>
         </Card>
@@ -135,9 +178,7 @@ export default function ClientDetailPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold">
-              {bookings.upcoming.filter((b) => b.status === "confirmed").length}
-            </p>
+            <p className="text-3xl font-semibold">{bookings.upcoming.length}</p>
           </CardContent>
         </Card>
       </div>
@@ -150,6 +191,9 @@ export default function ClientDetailPage() {
             <BookingList
               items={bookings.upcoming}
               empty="Sin reservas próximas."
+              clientName={client.full_name}
+              busy={cancel.isPending}
+              onCancel={(b) => cancel.mutate(b.id)}
             />
           </CardContent>
         </Card>
@@ -158,9 +202,12 @@ export default function ClientDetailPage() {
             <CardTitle>Historial</CardTitle>
           </CardHeader>
           <CardContent>
-            <BookingList
-              items={bookings.past.slice(0, 20)}
-              empty="Sin historial."
+            <BookingList items={bookings.past} empty="Sin historial." />
+            <MoreHistory
+              key={bookings.past_next_cursor ?? "end"}
+              url={`/v1/clients/${id}/bookings/history`}
+              cursor={bookings.past_next_cursor}
+              render={(more) => <BookingList items={more} />}
             />
           </CardContent>
         </Card>

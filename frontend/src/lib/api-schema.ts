@@ -1354,6 +1354,16 @@ export interface components {
             credits_available: number;
             /** Is Demo */
             is_demo: boolean;
+            /**
+             * Cancel Cutoff Hours
+             * @default 6
+             */
+            cancel_cutoff_hours: number;
+            /**
+             * Offer Ttl Minutes
+             * @default 30
+             */
+            offer_ttl_minutes: number;
         };
         /** MemberOut */
         MemberOut: {
