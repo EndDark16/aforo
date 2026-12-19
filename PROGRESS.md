@@ -17,7 +17,7 @@ v1.0.0 is published and running in production.
 | 3 | C3: realistic six-month seed | Done | #37 |
 | 4 | C4, C5: StatusBadge, mobile card tables | Done | #38 |
 | 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | In review | — |
-| 6 | I7–I12 | Pending | — |
+| 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | In review | — |
 | 7 | I13–I17 | Pending | — |
 | 8 | P1–P7 | Pending | — |
 | 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Pending | — |
@@ -87,6 +87,26 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   sticky "Guardar asistencia (n)" button stays above the bottom bar and sends only what changed.
   Phones read "310 000 0016" and dial through `tel:+57…`. Only waitlist seats carry a tag. Before
   attendance opens (one hour before class) nothing is marked and the controls are disabled.
+- **I7.** The sale dialog searches clients by name, email or phone (`/v1/clients?q=`) and can sign
+  up a new client in place (`POST /v1/clients`, staff confirm the privacy notice; an existing account
+  is linked, an existing member is refused). Only active packages are offered, and a review step
+  shows client, package, credits, expiry, payment method and total before "Confirmar venta".
+- **I8.** The whole client row opens the file. The list shows balance, next expiry and last visit
+  (computed in one query, `client_summaries`); a status badge appears only when the client is
+  blocked ("Bloqueada hasta …") or inactive.
+- **I9.** Each upcoming booking, the class dialog and the confirmation email say until when the class
+  can be cancelled without losing the credit. Cancelling always asks first, naming class, day and
+  hour and whether the credit comes back. Staff cancel from the client file with the same rules.
+- **I10.** The waitlist text uses the studio's real offer window (`offer_ttl_minutes`, now in
+  `/v1/me` with `cancel_cutoff_hours`). An offered seat stays pinned above the calendar with its
+  countdown, "Aceptar cupo" and "Rechazar". Inbox messages have `read_at` (migration 0005): unread
+  ones are bold with "Nuevo", the nav shows the count, and opening a message marks it read.
+- **I11.** Each package shows its name, purchase date, expiry and "x de y disponibles"; used up or
+  expired ones fold under "Paquetes anteriores". Movements are already cards on phones.
+- **I12.** "Próximas" holds only confirmed seats still to come; everything else is history, newest
+  first, paged with "Ver más" (`/v1/bookings/me/history`, `/v1/clients/{id}/bookings/history`), each
+  with its note ("Cancelada a tiempo · crédito devuelto", "Cancelada tarde · sin devolución",
+  "Cancelada por el estudio · crédito devuelto").
 
 ## Releases
 | Version | Status | Content |
