@@ -883,6 +883,91 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Sign up a client at the front desk (staff)",
+        "operationId": "create_client_v1_clients_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCreatedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details. Possible codes: UNAUTHENTICATED",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 401,
+                  "detail": "This session is full",
+                  "code": "UNAUTHENTICATED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details. Possible codes: FORBIDDEN",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 403,
+                  "detail": "This session is full",
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem details. Possible codes: EMAIL_TAKEN",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 409,
+                  "detail": "This session is full",
+                  "code": "EMAIL_TAKEN"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem details. Possible codes: VALIDATION_ERROR",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 422,
+                  "detail": "This session is full",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/clients/{client_id}": {
@@ -5344,6 +5429,67 @@
         "additionalProperties": false,
         "type": "object",
         "title": "ClassTypePatch"
+      },
+      "ClientCreateIn": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "privacy_confirmed_by_staff": {
+            "type": "boolean",
+            "const": true,
+            "title": "Privacy Confirmed By Staff",
+            "description": "Staff confirm the client authorised the processing of their data (Law 1581 of 2012)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "full_name",
+          "email",
+          "privacy_confirmed_by_staff"
+        ],
+        "title": "ClientCreateIn",
+        "description": "A client signed up at the front desk (audit I7)."
+      },
+      "ClientCreatedOut": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/MemberOut"
+          },
+          "temporary_password": {
+            "type": "string",
+            "title": "Temporary Password",
+            "description": "Shown only once; empty when the person already had an Aforo account and keeps its password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client",
+          "temporary_password"
+        ],
+        "title": "ClientCreatedOut"
       },
       "ClientDetailOut": {
         "properties": {

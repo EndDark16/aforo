@@ -100,7 +100,9 @@ test("the owner sells a package and the client's balance goes up", async ({
   await page.getByRole("button", { name: "Vender paquete" }).click();
   await page.getByRole("combobox", { name: "Paquete" }).click();
   await page.getByRole("option", { name: /^4 clases/ }).click();
-  await page.getByRole("button", { name: "Registrar venta" }).click();
+  await page.getByRole("button", { name: "Revisar venta" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Total");
+  await page.getByRole("button", { name: "Confirmar venta" }).click();
   await expect(page.getByText(/Venta registrada: 4 créditos/)).toBeVisible();
   await expect(balance).toHaveText("4");
   await signOut(page);

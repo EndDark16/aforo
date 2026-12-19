@@ -168,7 +168,8 @@ export interface paths {
         /** List Clients */
         get: operations["list_clients_v1_clients_get"];
         put?: never;
-        post?: never;
+        /** Sign up a client at the front desk (staff) */
+        post: operations["create_client_v1_clients_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1056,6 +1057,36 @@ export interface components {
             color?: string | null;
             /** Active */
             active?: boolean | null;
+        };
+        /**
+         * ClientCreateIn
+         * @description A client signed up at the front desk (audit I7).
+         */
+        ClientCreateIn: {
+            /** Full Name */
+            full_name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Privacy Confirmed By Staff
+             * @description Staff confirm the client authorised the processing of their data (Law 1581 of 2012)
+             * @constant
+             */
+            privacy_confirmed_by_staff: true;
+        };
+        /** ClientCreatedOut */
+        ClientCreatedOut: {
+            client: components["schemas"]["MemberOut"];
+            /**
+             * Temporary Password
+             * @description Shown only once; empty when the person already had an Aforo account and keeps its password
+             */
+            temporary_password: string;
         };
         /** ClientDetailOut */
         ClientDetailOut: {
@@ -2923,6 +2954,102 @@ export interface operations {
                      *       "status": 403,
                      *       "detail": "This session is full",
                      *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_client_v1_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCreatedOut"];
+                };
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 403,
+                     *       "detail": "This session is full",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: EMAIL_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 409,
+                     *       "detail": "This session is full",
+                     *       "code": "EMAIL_TAKEN"
                      *     }
                      */
                     "application/problem+json": unknown;

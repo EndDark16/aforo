@@ -105,3 +105,21 @@ class CoachPatch(_Strict):
 
 class PasswordResetOut(BaseModel):
     temporary_password: str = Field(description="Shown only once; the person must change it on sign-in")
+
+
+class ClientCreateIn(_Strict):
+    """A client signed up at the front desk (audit I7)."""
+
+    full_name: str = Field(min_length=2, max_length=120)
+    email: EmailStr = Field(max_length=254)
+    phone: str | None = Field(default=None, max_length=30)
+    privacy_confirmed_by_staff: Literal[True] = Field(
+        description="Staff confirm the client authorised the processing of their data (Law 1581 of 2012)"
+    )
+
+
+class ClientCreatedOut(BaseModel):
+    client: MemberOut
+    temporary_password: str = Field(
+        description="Shown only once; empty when the person already had an Aforo account and keeps its password"
+    )
