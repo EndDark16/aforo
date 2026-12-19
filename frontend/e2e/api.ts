@@ -27,7 +27,7 @@ let counter = 0;
 const unique = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}${Math.floor(Math.random() * 1e4)}`;
 
-async function call<T>(
+export async function call<T>(
   request: APIRequestContext,
   method: "GET" | "POST" | "PATCH",
   path: string,
