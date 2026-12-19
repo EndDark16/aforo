@@ -23,9 +23,16 @@ test("the owner sees the dashboard and sells a package", async ({ page }) => {
     page.getByRole("row").filter({ hasText: "Valentina Ríos" }).first(),
   ).toBeVisible();
   await page.getByRole("link", { name: "Auditoría" }).first().click();
+  // Each entry reads as a sentence; the raw data waits behind "Ver datos técnicos" (I15).
   await expect(
-    page.getByRole("cell", { name: "Venta registrada" }).first(),
+    page
+      .getByText(/vendió el paquete 4 clases a Valentina Ríos por \$ 80\.000/)
+      .first(),
   ).toBeVisible();
+  await page.getByRole("combobox", { name: "Tipo de acción" }).click();
+  await page.getByRole("option", { name: "Ventas" }).click();
+  await expect(page.getByText(/vendió el paquete/).first()).toBeVisible();
+  await expect(page.getByText(/se unió a la lista de espera/)).toHaveCount(0);
 });
 
 test("a coach opens today's class roster but cannot reach owner pages", async ({
