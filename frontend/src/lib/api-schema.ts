@@ -835,6 +835,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People who appear in the audit log */
+        get: operations["audit_people_v1_audit_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/demo/login": {
         parameters: {
             query?: never;
@@ -976,6 +993,23 @@ export interface components {
             after: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Subject Name */
+            subject_name?: string | null;
+        };
+        /** AuditPersonOut */
+        AuditPersonOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
         };
         /** AuthSessionOut */
         AuthSessionOut: {
@@ -1254,6 +1288,11 @@ export interface components {
              * @example 4
              */
             weeks: number;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
         };
         /** GenerateOut */
         GenerateOut: {
@@ -2101,6 +2140,21 @@ export interface components {
             revenue_month_cop: number;
             /** Sales Month */
             sales_month: number;
+            /**
+             * Revenue Prev Month Cop
+             * @default 0
+             */
+            revenue_prev_month_cop: number;
+            /**
+             * Occupancy Month
+             * @default 0
+             */
+            occupancy_month: number;
+            /**
+             * Occupancy Prev Month
+             * @default 0
+             */
+            occupancy_prev_month: number;
             /** No Shows 30D */
             no_shows_30d: number;
             /** Waitlist Active */
@@ -6955,6 +7009,8 @@ export interface operations {
                 cursor?: string | null;
                 limit?: number | null;
                 entity?: string | null;
+                kind?: ("bookings" | "attendance" | "waitlist" | "sales" | "clients" | "schedule" | "packages" | "team" | "settings" | "security") | null;
+                person_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -6978,6 +7034,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_people_v1_audit_people_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPersonOut"][];
                 };
             };
         };

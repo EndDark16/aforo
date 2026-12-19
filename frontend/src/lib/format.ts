@@ -10,6 +10,27 @@ export function formatCOP(amount: number): string {
   return `${amount < 0 ? "-" : ""}$ ${digits}`;
 }
 
+/** Short pesos for chart axes: "$3 M", "$1,5 M", "$800 mil", "$0" (audit I13). */
+export function formatCOPShort(amount: number): string {
+  const n = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  const short = (v: number) =>
+    v.toLocaleString("es-CO", { maximumFractionDigits: 1 });
+  if (n >= 1_000_000) return `${sign}$${short(n / 1_000_000)} M`;
+  if (n >= 1_000) return `${sign}$${short(n / 1_000)} mil`;
+  return `${sign}$${n}`;
+}
+
+/** "+12 %" or "-5 %" against a previous value; null when there is nothing to compare with. */
+export function percentChange(
+  current: number,
+  previous: number,
+): string | null {
+  if (previous <= 0) return null;
+  const change = Math.round(((current - previous) / previous) * 100);
+  return `${change > 0 ? "+" : ""}${change} %`;
+}
+
 /** Parses "$ 140.000", "140.000" or "140000" into an integer number of pesos. */
 export function parseCOP(text: string): number | null {
   const digits = text.replace(/[^\d]/g, "");
@@ -26,6 +47,13 @@ export function fmt(
 
 export const formatTime = (iso: string | Date, tz: string) =>
   fmt(iso, tz, "h:mm a").replace("AM", "a. m.").replace("PM", "p. m.");
+/** A wall-clock time from the schedule, "18:30" or "18:30:00", as "6:30 p. m." (audit I14). */
+export function formatClock(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}:${String(m).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`;
+}
+
 export const formatDay = (iso: string | Date, tz: string) =>
   fmt(iso, tz, "EEEE d 'de' MMMM");
 export const formatShortDay = (iso: string | Date, tz: string) =>

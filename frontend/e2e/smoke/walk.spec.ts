@@ -54,7 +54,7 @@ const OWNER_PAGES: [label: string, url: RegExp][] = [
   ["Clases", /\/estudio$/],
   ["Clientes", /\/estudio\/clientes$/],
   ["Ventas", /\/estudio\/ventas$/],
-  ["Horario", /\/estudio\/(horario|catalogo)$/],
+  ["Horario", /\/estudio\/horario$/],
   ["Paquetes", /\/estudio\/paquetes$/],
   ["Equipo", /\/estudio\/equipo$/],
   ["Ajustes", /\/estudio\/ajustes$/],

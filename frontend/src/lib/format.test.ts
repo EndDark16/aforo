@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   capitalize,
+  formatClock,
+  formatCOPShort,
+  percentChange,
   formatPhone,
   dayStart,
   formatCOP,
@@ -97,5 +100,31 @@ describe("formatPhone", () => {
       label: "+1 (555) 010-2030",
       href: "tel:+15550102030",
     });
+  });
+});
+
+describe("formatCOPShort", () => {
+  it("writes chart amounts the Colombian way", () => {
+    expect(formatCOPShort(3_000_000)).toBe("$3 M");
+    expect(formatCOPShort(1_500_000)).toBe("$1,5 M");
+    expect(formatCOPShort(800_000)).toBe("$800 mil");
+    expect(formatCOPShort(0)).toBe("$0");
+  });
+});
+
+describe("percentChange", () => {
+  it("compares with the previous value, or says nothing without one", () => {
+    expect(percentChange(120, 100)).toBe("+20 %");
+    expect(percentChange(95, 100)).toBe("-5 %");
+    expect(percentChange(10, 0)).toBeNull();
+  });
+});
+
+describe("formatClock", () => {
+  it("reads schedule times on a 12-hour clock", () => {
+    expect(formatClock("06:00")).toBe("6:00 a. m.");
+    expect(formatClock("12:30:00")).toBe("12:30 p. m.");
+    expect(formatClock("18:05")).toBe("6:05 p. m.");
+    expect(formatClock("00:15")).toBe("12:15 a. m.");
   });
 });

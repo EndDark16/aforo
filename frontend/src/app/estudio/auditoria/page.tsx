@@ -1,5 +1,8 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
 import { ResponsiveTable } from "@/components/responsive-table";
 import { OwnerOnly } from "@/components/staff/owner-only";
 import {
@@ -9,67 +12,131 @@ import {
   PageHeader,
 } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { usePaged } from "@/hooks/use-paged";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { capitalize, formatDateTime } from "@/lib/format";
 import { qk } from "@/lib/queries";
 import type { AuditEntry } from "@/lib/types";
 
-const ACTIONS: Record<string, string> = {
-  "attendance.marked": "Asistencia marcada",
-  "auth.password_changed": "Cambio de contraseña",
-  "auth.refresh_reuse_detected": "Sesión revocada por reutilización",
-  "booking.cancelled": "Reserva cancelada",
-  "booking.confirmed": "Reserva confirmada",
-  "class_type.created": "Tipo de clase creado",
-  "class_type.deactivated": "Tipo de clase desactivado",
-  "class_type.updated": "Tipo de clase modificado",
-  "client.registered": "Cliente registrado",
-  "coach.created": "Coach agregado",
-  "coach.updated": "Coach modificado",
-  "package.created": "Paquete creado",
-  "package.deactivated": "Paquete desactivado",
-  "package.updated": "Paquete modificado",
-  "purchase.created": "Venta registrada",
-  "schedule.generated": "Clases generadas",
-  "session.cancelled": "Clase cancelada",
-  "session.updated": "Clase modificada",
-  "studio.created": "Estudio creado",
-  "studio.updated": "Ajustes del estudio",
-  "template.created": "Horario creado",
-  "template.deactivated": "Horario desactivado",
-  "template.updated": "Horario modificado",
-  "waitlist.joined": "Entró a lista de espera",
-  "waitlist.left": "Salió de lista de espera",
-  "waitlist.declined": "Rechazó cupo",
-};
+const ALL = "all";
 
-function summarize(value: Record<string, unknown> | null | undefined): string {
-  if (!value) return "";
-  return Object.entries(value)
-    .map(
-      ([k, v]) =>
-        `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`,
-    )
-    .join(", ");
+/** The kinds of action the API filters by (`kind`), in the words of the studio. */
+const KINDS: [value: string, label: string][] = [
+  ["bookings", "Reservas"],
+  ["attendance", "Asistencia"],
+  ["waitlist", "Lista de espera"],
+  ["sales", "Ventas"],
+  ["clients", "Clientes"],
+  ["schedule", "Clases y horario"],
+  ["packages", "Paquetes"],
+  ["team", "Equipo"],
+  ["settings", "Ajustes"],
+  ["security", "Accesos"],
+];
+
+/** Ids and raw values, out of the way until someone asks for them (audit I15). */
+function TechnicalData({ entry }: { entry: AuditEntry }) {
+  return (
+    <details className="mt-1 text-xs text-muted-foreground">
+      <summary className="cursor-pointer select-none">
+        Ver datos técnicos
+      </summary>
+      <pre className="mt-1 max-w-full overflow-x-auto rounded-md bg-muted p-2 whitespace-pre-wrap break-all">
+        {JSON.stringify(
+          {
+            action: entry.action,
+            entity: entry.entity,
+            entity_id: entry.entity_id,
+            before: entry.before,
+            after: entry.after,
+          },
+          null,
+          2,
+        )}
+      </pre>
+    </details>
+  );
 }
 
 function Audit() {
   const { timezone } = useAuth();
-  const audit = usePaged<AuditEntry>(qk.audit, "/v1/audit", {}, 50);
-  if (audit.isPending) return <LoadingRows />;
-  if (audit.isError)
-    return (
-      <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />
-    );
+  const [kind, setKind] = useState(ALL);
+  const [person, setPerson] = useState(ALL);
+  const people = useQuery({
+    queryKey: [...qk.audit, "people"],
+    queryFn: () => api<{ id: string; full_name: string }[]>("/v1/audit/people"),
+  });
+  const audit = usePaged<AuditEntry>(
+    qk.audit,
+    "/v1/audit",
+    {
+      kind: kind === ALL ? undefined : kind,
+      person_id: person === ALL ? undefined : person,
+    },
+    50,
+  );
+
   return (
     <>
       <PageHeader
         title="Auditoría"
         description="Registro inmutable de las acciones sensibles del estudio."
       />
-      {audit.items.length === 0 ? (
-        <EmptyState title="Sin registros todavía." />
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
+        <div className="space-y-1.5">
+          <Label htmlFor="audit-kind">Tipo de acción</Label>
+          <Select value={kind} onValueChange={setKind}>
+            <SelectTrigger id="audit-kind" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Todas las acciones</SelectItem>
+              {KINDS.map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="audit-person">Persona</Label>
+          <Select value={person} onValueChange={setPerson}>
+            <SelectTrigger id="audit-person" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Todas las personas</SelectItem>
+              {(people.data ?? []).map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.full_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {audit.isPending ? (
+        <LoadingRows />
+      ) : audit.isError ? (
+        <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />
+      ) : audit.items.length === 0 ? (
+        <EmptyState
+          title={
+            kind === ALL && person === ALL
+              ? "Sin registros todavía."
+              : "Nada coincide con estos filtros."
+          }
+        />
       ) : (
         <div className="rounded-xl border">
           <ResponsiveTable
@@ -79,31 +146,19 @@ function Audit() {
             columns={[
               {
                 header: "Fecha",
-                className: "whitespace-nowrap",
+                className: "w-44 whitespace-nowrap align-top",
+                card: "meta",
                 cell: (e) => capitalize(formatDateTime(e.created_at, timezone)),
               },
               {
-                header: "Acción",
+                header: "Qué pasó",
                 card: "title",
-                cell: (e) => ACTIONS[e.action] ?? e.action,
-              },
-              {
-                header: "Quién",
-                cell: (e) => e.actor_name ?? "Sistema",
-              },
-              {
-                header: "Cambio",
-                className: "hidden text-xs text-muted-foreground lg:table-cell",
-                card: "hidden",
+                className: "align-top whitespace-normal",
                 cell: (e) => (
-                  // A table cell ignores max-width; the block inside it does not.
-                  <span
-                    className="block max-w-sm truncate"
-                    title={summarize(e.after)}
-                  >
-                    {e.before ? `${summarize(e.before)} → ` : ""}
-                    {summarize(e.after)}
-                  </span>
+                  <div className="min-w-0">
+                    <p className="font-normal break-words">{e.summary}</p>
+                    <TechnicalData entry={e} />
+                  </div>
                 ),
               },
             ]}

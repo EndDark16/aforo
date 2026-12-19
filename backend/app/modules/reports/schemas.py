@@ -73,5 +73,9 @@ class SummaryOut(BaseModel):
     occupancy_7d: float
     revenue_month_cop: int
     sales_month: int
+    # Month to date against the same span of the previous month (audit I13).
+    revenue_prev_month_cop: int = 0
+    occupancy_month: float = 0
+    occupancy_prev_month: float = 0
     no_shows_30d: int
     waitlist_active: int

@@ -302,3 +302,30 @@ async def test_purge_waits_for_an_outbox_batch_in_progress(client: httpx.AsyncCl
     assert purged == 1
     async with db.tenant(None) as uow:
         assert await studios.find_by_slug(uow, "e2e-smoke") is None
+
+
+async def test_summary_compares_with_the_same_days_of_last_month(
+    client: httpx.AsyncClient, db: Database, clock: FrozenClock
+) -> None:
+    """Audit I13: revenue and occupancy so far this month against the same stretch of the last one."""
+    studio = await helpers.ready_studio(client, capacity=4)
+    people = [await helpers.register_client(client, studio) for _ in range(3)]
+    for p in people:
+        await helpers.sell(client, studio, p)
+    sid = await helpers.session(db, studio, T0 + timedelta(hours=2), capacity=4)
+    for p in people:
+        await helpers.book(client, p, sid)
+    clock.advance(hours=3)
+    await helpers.relogin(client, studio, studio.owner)
+    march = (await client.get("/v1/reports/summary", headers=studio.owner.headers)).json()
+    assert march["occupancy_month"] == 0.75
+    assert march["revenue_prev_month_cop"] == 0 and march["occupancy_prev_month"] == 0
+
+    clock.advance(days=31)  # 2 April, a little later in the day than the March sales
+    await helpers.relogin(client, studio, studio.owner, people[0])
+    await helpers.sell(client, studio, people[0])
+    april = (await client.get("/v1/reports/summary", headers=studio.owner.headers)).json()
+    assert april["revenue_month_cop"] == 140_000
+    assert april["revenue_prev_month_cop"] == 3 * 140_000
+    assert april["occupancy_prev_month"] == 0.75
+    assert april["occupancy_month"] == 0

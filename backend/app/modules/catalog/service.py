@@ -261,7 +261,13 @@ async def deactivate_template(db: Database, principal: Principal, template_id: u
 
 
 async def generate_in_uow(
-    uow: UnitOfWork, *, weeks: int, now: datetime, from_day_offset: int = 0, include_past: bool = False
+    uow: UnitOfWork,
+    *,
+    weeks: int,
+    now: datetime,
+    from_day_offset: int = 0,
+    include_past: bool = False,
+    dry_run: bool = False,
 ) -> GenerateOut:
     """Expand active templates into sessions. ``include_past`` is only used by the demo seed."""
     ctx = await studios.current(uow)
@@ -282,6 +288,22 @@ async def generate_in_uow(
     from_day = now.astimezone(ZoneInfo(ctx.timezone)).date() + timedelta(days=from_day_offset)
     not_before = from_day_start(from_day, ctx.timezone) if include_past else now
     occurrences = expand_templates(specs, from_day=from_day, weeks=weeks, timezone=ctx.timezone, not_before=not_before)
+    to_day = from_day + timedelta(days=weeks * 7 - 1)
+    if dry_run:
+        if not occurrences:
+            return GenerateOut(
+                created=0, skipped_existing=0, from_date=from_day.isoformat(), to_date=to_day.isoformat()
+            )
+        existing = await repository.existing_occurrences(
+            uow, min(o.starts_at for o in occurrences), max(o.starts_at for o in occurrences)
+        )
+        new = sum(1 for o in occurrences if (o.template_id, o.starts_at) not in existing)
+        return GenerateOut(
+            created=new,
+            skipped_existing=len(occurrences) - new,
+            from_date=from_day.isoformat(),
+            to_date=to_day.isoformat(),
+        )
     created = 0
     for occ in occurrences:
         inserted = await repository.insert_session(
@@ -296,7 +318,6 @@ async def generate_in_uow(
             },
         )
         created += int(inserted)
-    to_day = from_day + timedelta(days=weeks * 7 - 1)
     return GenerateOut(
         created=created,
         skipped_existing=len(occurrences) - created,
@@ -305,9 +326,13 @@ async def generate_in_uow(
     )
 
 
-async def generate(db: Database, principal: Principal, weeks: int, clock: Clock) -> GenerateOut:
+async def generate(
+    db: Database, principal: Principal, weeks: int, clock: Clock, *, dry_run: bool = False
+) -> GenerateOut:
     async with db.tenant(principal.studio_id) as uow:
-        out = await generate_in_uow(uow, weeks=weeks, now=clock.now())
+        out = await generate_in_uow(uow, weeks=weeks, now=clock.now(), dry_run=dry_run)
+        if dry_run:
+            return out
         await audit.record(
             uow,
             actor_id=principal.user_id,

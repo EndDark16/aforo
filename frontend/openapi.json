@@ -4857,6 +4857,51 @@
               ],
               "title": "Entity"
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "bookings",
+                    "attendance",
+                    "waitlist",
+                    "sales",
+                    "clients",
+                    "schedule",
+                    "packages",
+                    "team",
+                    "settings",
+                    "security"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "person_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Person Id"
+            }
           }
         ],
         "responses": {
@@ -4876,6 +4921,31 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/audit/people": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "People who appear in the audit log",
+        "operationId": "audit_people_v1_audit_people_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditPersonOut"
+                  },
+                  "type": "array",
+                  "title": "Response Audit People V1 Audit People Get"
                 }
               }
             }
@@ -5303,6 +5373,22 @@
               }
             ],
             "title": "After"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "subject_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Name"
           }
         },
         "type": "object",
@@ -5318,6 +5404,25 @@
           "after"
         ],
         "title": "AuditEntryOut"
+      },
+      "AuditPersonOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name"
+        ],
+        "title": "AuditPersonOut"
       },
       "AuthSessionOut": {
         "properties": {
@@ -6026,6 +6131,11 @@
             "examples": [
               4
             ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -8292,6 +8402,21 @@
           "sales_month": {
             "type": "integer",
             "title": "Sales Month"
+          },
+          "revenue_prev_month_cop": {
+            "type": "integer",
+            "title": "Revenue Prev Month Cop",
+            "default": 0
+          },
+          "occupancy_month": {
+            "type": "number",
+            "title": "Occupancy Month",
+            "default": 0
+          },
+          "occupancy_prev_month": {
+            "type": "number",
+            "title": "Occupancy Prev Month",
+            "default": 0
           },
           "no_shows_30d": {
             "type": "integer",

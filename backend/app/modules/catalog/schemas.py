@@ -72,6 +72,8 @@ class TemplateOut(BaseModel):
 
 class GenerateIn(_Strict):
     weeks: int = Field(ge=1, le=8, examples=[4])
+    # Count what would be created without creating it, for the button label (audit I14).
+    dry_run: bool = False
 
 
 class GenerateOut(BaseModel):

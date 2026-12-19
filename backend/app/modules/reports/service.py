@@ -86,13 +86,18 @@ async def summary(db: Database, principal: Principal, clock: Clock) -> SummaryOu
         tz = ZoneInfo(ctx.timezone)
         today = now.astimezone(tz).date()
         day_start = datetime.combine(today, time(0), tzinfo=tz)
+        month_start = datetime.combine(domain.month_start(today), time(0), tzinfo=tz)
+        prev_start = datetime.combine(domain.months_ago_start(today, 1), time(0), tzinfo=tz)
         row = await repository.summary(
             uow,
             now=now,
             week_ago=now - timedelta(days=7),
             day_start=day_start,
             day_end=day_start + timedelta(days=1),
-            month_start=datetime.combine(domain.month_start(today), time(0), tzinfo=tz),
+            month_start=month_start,
+            prev_start=prev_start,
+            # The same stretch of the previous month, never past its end.
+            prev_end=min(prev_start + (now - month_start), month_start),
             since_30=now - timedelta(days=30),
         )
     return SummaryOut(
@@ -103,6 +108,9 @@ async def summary(db: Database, principal: Principal, clock: Clock) -> SummaryOu
         occupancy_7d=round(float(row.occupancy_7d), 4),
         revenue_month_cop=int(row.revenue_month),
         sales_month=int(row.sales_month),
+        revenue_prev_month_cop=int(row.revenue_prev_month),
+        occupancy_month=round(float(row.occupancy_month), 4),
+        occupancy_prev_month=round(float(row.occupancy_prev_month), 4),
         no_shows_30d=int(row.no_shows_30d),
         waitlist_active=int(row.waitlist_active),
     )

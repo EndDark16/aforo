@@ -77,6 +77,8 @@ async def summary(
     day_start: datetime,
     day_end: datetime,
     month_start: datetime,
+    prev_start: datetime,
+    prev_end: datetime,
     since_30: datetime,
 ) -> Row[Any]:
     return await uow.one(
@@ -93,9 +95,24 @@ async def summary(
         "   WHERE status <> 'cancelled' AND starts_at >= :wa AND starts_at < :now) AS occupancy_7d, "
         " (SELECT coalesce(sum(amount_cop), 0) FROM purchases WHERE created_at >= :ms) AS revenue_month, "
         " (SELECT count(*) FROM purchases WHERE created_at >= :ms) AS sales_month, "
+        " (SELECT coalesce(sum(amount_cop), 0) FROM purchases WHERE created_at >= :ps AND created_at < :pe) "
+        "   AS revenue_prev_month, "
+        " (SELECT coalesce(avg(least(booked_count::numeric / capacity, 1)), 0) FROM class_sessions "
+        "   WHERE status <> 'cancelled' AND starts_at >= :ms AND starts_at < :now) AS occupancy_month, "
+        " (SELECT coalesce(avg(least(booked_count::numeric / capacity, 1)), 0) FROM class_sessions "
+        "   WHERE status <> 'cancelled' AND starts_at >= :ps AND starts_at < :pe) AS occupancy_prev_month, "
         " (SELECT count(*) FROM bookings b JOIN class_sessions s ON s.id = b.session_id "
         "   WHERE b.status = 'no_show' AND s.starts_at >= :s30) AS no_shows_30d, "
         " (SELECT count(*) FROM waitlist_entries w JOIN class_sessions s ON s.id = w.session_id "
         "   WHERE w.status IN ('waiting','offered') AND s.starts_at > :now) AS waitlist_active",
-        {"now": now, "wa": week_ago, "ds": day_start, "de": day_end, "ms": month_start, "s30": since_30},
+        {
+            "now": now,
+            "wa": week_ago,
+            "ds": day_start,
+            "de": day_end,
+            "ms": month_start,
+            "ps": prev_start,
+            "pe": prev_end,
+            "s30": since_30,
+        },
     )

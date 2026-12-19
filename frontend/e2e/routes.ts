@@ -30,7 +30,7 @@ export const ROLE_ROUTES = {
     routes: [
       "/estudio/panel",
       "/estudio",
-      "/estudio/catalogo",
+      "/estudio/horario",
       "/estudio/clientes",
       "{client}",
       "/estudio/ventas",

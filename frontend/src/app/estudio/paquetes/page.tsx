@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
-import { StatusBadge } from "@/components/status-badge";
 import { OwnerOnly } from "@/components/staff/owner-only";
 import {
   EmptyState,
@@ -187,14 +186,28 @@ function Packages() {
       ) : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {packages.data.map((p) => (
-          <Card key={p.id} className={p.active ? undefined : "opacity-60"}>
+          // One control says whether it is on sale; an off package is dimmed and says so (I17).
+          <Card
+            key={p.id}
+            data-testid="package-card"
+            className={p.active ? undefined : "bg-muted/40"}
+          >
             <CardContent className="space-y-2">
               <div className="flex items-start justify-between gap-2">
-                <p className="font-semibold">{p.name}</p>
-                <StatusBadge
-                  kind="package"
-                  status={p.active ? "active" : "inactive"}
-                />
+                <p
+                  className={
+                    p.active
+                      ? "font-semibold"
+                      : "font-semibold text-muted-foreground"
+                  }
+                >
+                  {p.name}
+                </p>
+                {p.active ? null : (
+                  <span className="text-xs font-medium text-muted-foreground">
+                    No disponible a la venta
+                  </span>
+                )}
               </div>
               <p className="text-2xl font-semibold tabular-nums">
                 {formatCOP(p.price_cop)}
@@ -208,7 +221,7 @@ function Packages() {
                   <Switch
                     checked={p.active}
                     onCheckedChange={() => toggle.mutate(p)}
-                  />{" "}
+                  />
                   A la venta
                 </label>
                 <PackageDialog initial={p} />

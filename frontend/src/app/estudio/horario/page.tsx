@@ -40,7 +40,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useAction } from "@/hooks/use-action";
 import { api } from "@/lib/api";
-import { WEEKDAYS } from "@/lib/format";
+import { WEEKDAYS, formatClock } from "@/lib/format";
 import { qk } from "@/lib/queries";
 import type {
   ClassType,
@@ -72,7 +72,7 @@ function ClassTypeDialog() {
         },
       }),
     success: "Tipo de clase creado.",
-    invalidate: [qk.classTypes],
+    invalidate: [qk.classTypes, qk.sessions],
     onSuccess: () => setOpen(false),
   });
   return (
@@ -311,6 +311,17 @@ function Catalog() {
     queryFn: () => api<Page<Member>>("/v1/coaches"),
   });
   const [weeks, setWeeks] = useState("4");
+  // What the button would create right now, asked with a dry run so it never guesses (audit I14).
+  const preview = useQuery({
+    queryKey: [...qk.sessions, "preview", weeks, templates.data],
+    queryFn: () =>
+      api<GenerateResult>("/v1/schedule/generate", {
+        method: "POST",
+        body: { weeks: Number(weeks), dry_run: true },
+      }),
+    enabled: templates.isSuccess,
+  });
+  const toCreate = preview.data?.created;
 
   const generate = useAction({
     run: () =>
@@ -336,7 +347,7 @@ function Catalog() {
         method: "PATCH",
         body: { active: !t.active },
       }),
-    invalidate: [qk.classTypes],
+    invalidate: [qk.classTypes, qk.sessions],
   });
 
   if (types.isPending || templates.isPending) return <LoadingRows />;
@@ -386,14 +397,24 @@ function Catalog() {
           </div>
           <Button
             onClick={() => generate.mutate()}
-            disabled={generate.isPending}
+            disabled={generate.isPending || toCreate === 0}
           >
-            <CalendarPlus className="size-4" aria-hidden /> Generar clases
+            <CalendarPlus className="size-4" aria-hidden />
+            {toCreate === undefined
+              ? "Generar clases"
+              : toCreate === 0
+                ? "Todo está publicado"
+                : `Generar ${toCreate} ${toCreate === 1 ? "clase" : "clases"}`}
           </Button>
+          {preview.data && preview.data.skipped_existing > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {preview.data.skipped_existing} ya estaban publicadas.
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Tipos de clase</CardTitle>
@@ -414,7 +435,7 @@ function Catalog() {
                   aria-hidden
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{t.name}</p>
+                  <p className="font-medium break-words">{t.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {t.default_capacity} cupos · {t.duration_min} min
                   </p>
@@ -422,7 +443,7 @@ function Catalog() {
                 <Switch
                   checked={t.active}
                   onCheckedChange={() => toggleType.mutate(t)}
-                  aria-label={`Activar ${t.name}`}
+                  aria-label={`${t.name} activa`}
                 />
               </div>
             ))}
@@ -442,42 +463,56 @@ function Catalog() {
                   const rows = templates.data
                     .filter((t) => t.weekday === wd)
                     .sort((a, b) => a.start_time.localeCompare(b.start_time));
-                  if (rows.length === 0) return null;
                   return (
-                    <div key={day}>
-                      <h3 className="mb-1 text-sm font-semibold">{day}</h3>
-                      <ul className="space-y-1">
-                        {rows.map((t) => (
-                          <li
-                            key={t.id}
-                            className="flex items-center gap-2 text-sm"
-                          >
-                            <span className="w-12 tabular-nums">
-                              {t.start_time.slice(0, 5)}
-                            </span>
-                            <span
-                              className="size-2 rounded-full"
-                              style={{ backgroundColor: t.color ?? undefined }}
-                              aria-hidden
-                            />
-                            <span className="min-w-0 flex-1 truncate">
-                              {t.class_name}{" "}
-                              <span className="text-muted-foreground">
-                                · {t.coach_name ?? "sin coach"} · {t.capacity}
+                    <section key={day} aria-labelledby={`day-${wd}`}>
+                      <h3
+                        id={`day-${wd}`}
+                        className="mb-1 text-sm font-semibold"
+                      >
+                        {day}
+                      </h3>
+                      {rows.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">
+                          Sin clases
+                        </p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {rows.map((t) => (
+                            <li
+                              key={t.id}
+                              data-testid="template-row"
+                              className="flex items-start gap-2 text-sm"
+                            >
+                              <span className="w-[4.75rem] shrink-0 whitespace-nowrap tabular-nums">
+                                {formatClock(t.start_time)}
                               </span>
-                            </span>
-                            {!t.active ? (
-                              <StatusBadge kind="template" status="paused" />
-                            ) : null}
-                            <Switch
-                              checked={t.active}
-                              onCheckedChange={() => toggleTemplate.mutate(t)}
-                              aria-label={`Activar ${t.class_name} ${day} ${t.start_time.slice(0, 5)}`}
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                              <span
+                                className="mt-1.5 size-2 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: t.color ?? undefined,
+                                }}
+                                aria-hidden
+                              />
+                              <span className="min-w-0 flex-1 break-words">
+                                {t.class_name}{" "}
+                                <span className="text-muted-foreground">
+                                  · {t.coach_name ?? "sin coach"} · {t.capacity}{" "}
+                                  {t.capacity === 1 ? "cupo" : "cupos"}
+                                </span>
+                              </span>
+                              {!t.active ? (
+                                <StatusBadge kind="template" status="paused" />
+                              ) : null}
+                              <Switch
+                                checked={t.active}
+                                onCheckedChange={() => toggleTemplate.mutate(t)}
+                                aria-label={`${t.class_name} ${day} ${formatClock(t.start_time)} activa`}
+                              />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
                   );
                 })}
               </div>

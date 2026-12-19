@@ -103,7 +103,7 @@ const NAV: NavItem[] = [
     roles: ["owner", "coach"],
   },
   {
-    href: "/estudio/catalogo",
+    href: "/estudio/horario",
     label: "Horario",
     icon: LayoutGrid,
     roles: ["owner"],
