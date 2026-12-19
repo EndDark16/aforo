@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 
-import { StatusBadge } from "@/components/status-badge";
 import { LoadingRows } from "@/components/states";
+import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
@@ -49,19 +50,18 @@ export function UpcomingClasses() {
     s.coach_id !== null && s.coach_id === session?.user.id;
 
   return (
-    <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {days.map(({ key, label }) => {
+        // In time order, as the day happens (audit I4); the coach's own classes are marked.
         const sessions = (query.data ?? [])
           .filter((s) => localDateKey(s.starts_at, timezone) === key)
-          .sort(
-            (a, b) =>
-              Number(mine(b)) - Number(mine(a)) ||
-              a.starts_at.localeCompare(b.starts_at),
-          );
+          .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
         return (
-          <Card key={key}>
+          <Card key={key} role="region" aria-labelledby={`day-${key}`}>
             <CardHeader>
-              <CardTitle>{label}</CardTitle>
+              <CardTitle>
+                <h2 id={`day-${key}`}>{label}</h2>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {query.isPending ? (
@@ -70,36 +70,49 @@ export function UpcomingClasses() {
                 <p className="text-sm text-muted-foreground">Sin clases.</p>
               ) : (
                 <ul className="space-y-1">
-                  {sessions.map((s) => (
-                    <li key={s.id}>
-                      <Link
-                        href={`/estudio/clases/${s.id}`}
-                        className={cn(
-                          "flex items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-accent",
-                          s.status === "cancelled" && "opacity-60",
-                        )}
-                      >
-                        <span className="w-20 font-medium whitespace-nowrap tabular-nums">
-                          {formatTime(s.starts_at, timezone)}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">
-                          {s.class_name}
-                          <span className="text-muted-foreground">
-                            {" "}
-                            · {s.coach_name ?? "sin coach"}
+                  {sessions.map((s) => {
+                    const over =
+                      s.status === "cancelled" ||
+                      new Date(s.ends_at).getTime() <= now;
+                    return (
+                      <li key={s.id}>
+                        <Link
+                          href={`/estudio/clases/${s.id}`}
+                          data-testid="upcoming-class"
+                          data-over={over || undefined}
+                          className={cn(
+                            "flex items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-accent",
+                            over && "text-muted-foreground opacity-70",
+                          )}
+                        >
+                          <span className="w-[4.75rem] shrink-0 font-medium whitespace-nowrap tabular-nums">
+                            {formatTime(s.starts_at, timezone)}
                           </span>
-                        </span>
-                        {mine(s) ? (
-                          <StatusBadge tone="info">Tu clase</StatusBadge>
-                        ) : null}
-                        <span className="tabular-nums text-muted-foreground">
-                          {s.status === "cancelled"
-                            ? "Cancelada"
-                            : `${s.booked_count}/${s.capacity}`}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
+                          <span className="min-w-0 flex-1 break-words">
+                            <span className="block font-medium text-foreground">
+                              {s.class_name}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {s.coach_name ?? "Coach por asignar"}
+                            </span>
+                            {mine(s) ? (
+                              <StatusBadge tone="info" className="mt-1">
+                                <UserCheck className="size-3" aria-hidden />
+                                Tu clase
+                              </StatusBadge>
+                            ) : null}
+                          </span>
+                          <span className="shrink-0 text-right text-muted-foreground tabular-nums">
+                            {s.status === "cancelled"
+                              ? "Cancelada"
+                              : over
+                                ? "Terminada"
+                                : `${s.booked_count}/${s.capacity}`}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </CardContent>

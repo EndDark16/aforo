@@ -290,9 +290,9 @@ function SessionCard({
         <span className="w-20 shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums">
           {formatTime(s.starts_at, timezone)}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{s.class_name}</span>
-          <span className="block truncate text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1 break-words">
+          <span className="block font-medium">{s.class_name}</span>
+          <span className="block text-xs text-muted-foreground">
             {s.coach_name ?? "Coach por asignar"}
           </span>
         </span>
