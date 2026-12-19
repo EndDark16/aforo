@@ -1,6 +1,6 @@
 import { PASSWORD, createStudio, registerClient } from "./api";
 import { expect, test } from "./fixtures";
-import { enterDemo } from "./helpers";
+import { enterDemo, signOut } from "./helpers";
 
 test("the owner finds the studio by name, it is remembered, and a forgotten client password is reset", async ({
   page,
@@ -37,11 +37,7 @@ test("the owner finds the studio by name, it is remembered, and a forgotten clie
   await dialog.getByRole("button", { name: "Listo" }).click();
 
   // Back on the sign-in page, the studio from last time is already chosen.
-  await page
-    .getByRole("button", { name: "Salir" })
-    .filter({ visible: true })
-    .click();
-  await expect(page).toHaveURL(/\/ingresar$/);
+  await signOut(page);
   await expect(page.getByText(name, { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cambiar" })).toBeVisible();
 
@@ -101,11 +97,7 @@ for (const role of ["cliente", "coach", "dueña"] as const) {
     page,
   }) => {
     await enterDemo(page, role);
-    await page
-      .getByRole("button", { name: "Salir" })
-      .filter({ visible: true })
-      .click();
-    await expect(page).toHaveURL(/\/$/);
+    await signOut(page, /\/$/);
     await expect(
       page.getByRole("button", { name: /Entrar como cliente/ }),
     ).toBeVisible();

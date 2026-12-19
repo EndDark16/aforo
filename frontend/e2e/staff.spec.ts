@@ -31,7 +31,7 @@ test("a coach opens today's class roster but cannot reach owner pages", async ({
   page,
 }) => {
   await enterDemo(page, "coach");
-  await page.getByTestId("session-card").first().click();
+  await page.getByTestId("upcoming-class").first().click();
   await expect(page).toHaveURL(/\/estudio\/clases\//);
   await expect(
     page.getByText("Lista de espera", { exact: true }),
