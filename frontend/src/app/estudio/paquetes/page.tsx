@@ -182,7 +182,9 @@ function Packages() {
         actions={<PackageDialog />}
       />
       {packages.data.length === 0 ? (
-        <EmptyState title="Crea tu primer paquete." />
+        <EmptyState title="Crea tu primer paquete.">
+          Usa «Nuevo paquete»: créditos, vigencia y precio.
+        </EmptyState>
       ) : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {packages.data.map((p) => (

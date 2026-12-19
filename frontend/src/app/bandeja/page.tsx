@@ -44,7 +44,10 @@ export default function InboxPage() {
       ) : inbox.isError ? (
         <ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} />
       ) : inbox.items.length === 0 ? (
-        <EmptyState title="No tienes mensajes." />
+        <EmptyState title="No tienes mensajes.">
+          Aquí llegan las confirmaciones de reservas y compras, y los cupos que
+          se liberan para ti.
+        </EmptyState>
       ) : (
         <ul className="space-y-2">
           {inbox.items.map((n) => {

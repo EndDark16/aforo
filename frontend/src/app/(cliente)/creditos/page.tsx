@@ -72,7 +72,9 @@ export default function CreditsPage() {
         </Card>
         <div className="space-y-2 sm:col-span-2">
           {lots.length === 0 ? (
-            <EmptyState title="Aún no tienes paquetes." />
+            <EmptyState title="Aún no tienes paquetes.">
+              Cómpralos en la recepción del estudio; aparecen aquí al momento.
+            </EmptyState>
           ) : null}
           {live.map((lot) => (
             <LotCard key={lot.id} lot={lot} timezone={timezone} />
@@ -106,7 +108,12 @@ export default function CreditsPage() {
           onRetry={() => void ledger.refetch()}
         />
       ) : ledger.items.length === 0 && !ledger.isPending ? (
-        <EmptyState title="Sin movimientos todavía." />
+        <EmptyState
+          title="Sin movimientos todavía."
+          action={{ label: "Reservar una clase", href: "/reservar" }}
+        >
+          Cada compra, reserva y devolución queda anotada aquí.
+        </EmptyState>
       ) : (
         <div className="rounded-xl border">
           <ResponsiveTable

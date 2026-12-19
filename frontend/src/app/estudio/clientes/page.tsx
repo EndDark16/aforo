@@ -60,7 +60,16 @@ export default function ClientsPage() {
               ? "No hay clientes con esa búsqueda."
               : "Aún no hay clientes registrados."
           }
-        />
+          action={
+            q
+              ? undefined
+              : { label: "Vender a un cliente nuevo", href: "/estudio/ventas" }
+          }
+        >
+          {q
+            ? "Prueba con parte del nombre, el correo o el celular."
+            : "Comparte el enlace de tu estudio (en Ajustes) o regístralos al venderles un paquete."}
+        </EmptyState>
       ) : (
         <div className="rounded-xl border">
           <ResponsiveTable

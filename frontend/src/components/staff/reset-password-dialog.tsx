@@ -75,7 +75,7 @@ export function ResetPasswordDialog({
                   onClick={() =>
                     void navigator.clipboard
                       .writeText(reset.data.temporary_password)
-                      .then(() => toast.success("Copiada"))
+                      .then(() => toast.success("Contraseña copiada."))
                   }
                 >
                   <Copy className="size-4" />

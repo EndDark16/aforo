@@ -90,7 +90,7 @@ function NewCoachDialog() {
                     onClick={() =>
                       void navigator.clipboard
                         .writeText(created.temporary_password)
-                        .then(() => toast.success("Copiada"))
+                        .then(() => toast.success("Contraseña copiada."))
                     }
                   >
                     <Copy className="size-4" />
@@ -195,7 +195,10 @@ function Team() {
         actions={<NewCoachDialog />}
       />
       {coaches.data.items.length === 0 ? (
-        <EmptyState title="Aún no tienes coaches." />
+        <EmptyState title="Aún no tienes coaches.">
+          Agrega el primero con «Agregar coach»: recibirá una contraseña
+          temporal.
+        </EmptyState>
       ) : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {coaches.data.items.map((c) => (

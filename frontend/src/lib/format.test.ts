@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   capitalize,
+  formatAt,
+  formatHour,
+  formatRange,
   formatClock,
   formatCOPShort,
   percentChange,
@@ -126,5 +129,18 @@ describe("formatClock", () => {
     expect(formatClock("12:30:00")).toBe("12:30 p. m.");
     expect(formatClock("18:05")).toBe("6:05 p. m.");
     expect(formatClock("00:15")).toBe("12:15 a. m.");
+  });
+});
+
+describe("one way to write dates and times", () => {
+  it("uses the same pieces everywhere", () => {
+    const at = new Date("2026-12-19T11:00:00Z");
+    expect(formatAt(at, "America/Bogota")).toBe("sáb 19 dic a las 6:00 a. m.");
+    expect(
+      formatRange(at, new Date("2026-12-25T11:00:00Z"), "America/Bogota"),
+    ).toBe("19 dic – 25 dic 2026");
+    expect(formatHour(6)).toBe("6 a. m.");
+    expect(formatHour(12)).toBe("12 p. m.");
+    expect(formatHour(19)).toBe("7 p. m.");
   });
 });

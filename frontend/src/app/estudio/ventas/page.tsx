@@ -46,7 +46,9 @@ export default function SalesPage() {
       ) : sales.isError ? (
         <ErrorState error={sales.error} onRetry={() => void sales.refetch()} />
       ) : sales.items.length === 0 ? (
-        <EmptyState title="Aún no hay ventas." />
+        <EmptyState title="Aún no hay ventas.">
+          Registra la primera con «Nueva venta».
+        </EmptyState>
       ) : (
         <div className="rounded-xl border">
           <ResponsiveTable

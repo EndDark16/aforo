@@ -21,7 +21,7 @@ import { useNow } from "@/hooks/use-now";
 import { ApiError, api, newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { bookingWindow, cancelDeadline } from "@/lib/booking";
-import { capitalize, formatDay, formatTime } from "@/lib/format";
+import { capitalize, formatAt, formatDay, formatTime } from "@/lib/format";
 import { CLIENT_CHANGES, qk } from "@/lib/queries";
 import type {
   Booking,
@@ -259,7 +259,7 @@ export function SessionDialog({ session, onClose }: Props) {
         window !== "open" ? (
           <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
             {window === "not_yet" && session.booking_opens_at
-              ? `Las reservas abren el ${formatDay(session.booking_opens_at, timezone)} a las ${formatTime(session.booking_opens_at, timezone)}.`
+              ? `Las reservas abren el ${formatAt(session.booking_opens_at, timezone)}.`
               : "Las reservas para esta clase ya cerraron."}
           </p>
         ) : null}

@@ -3,8 +3,11 @@
 import { AlertTriangle, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { ApiError } from "@/lib/api";
 
 export function LoadingRows({ rows = 4 }: { rows?: number }) {
@@ -17,19 +20,30 @@ export function LoadingRows({ rows = 4 }: { rows?: number }) {
   );
 }
 
+/** An empty list says what to do next, with a link when there is a page for it (audit P6). */
 export function EmptyState({
   title,
   children,
+  action,
 }: {
   title: string;
   children?: ReactNode;
+  action?: { label: string; href: string };
 }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed p-10 text-center">
       <Inbox className="size-8 text-muted-foreground" aria-hidden />
       <p className="font-medium">{title}</p>
       {children ? (
-        <div className="text-sm text-muted-foreground">{children}</div>
+        <div className="max-w-md text-sm text-muted-foreground">{children}</div>
+      ) : null}
+      {action ? (
+        <Link
+          href={action.href}
+          className={buttonVariants({ variant: "outline", className: "mt-2" })}
+        >
+          {action.label}
+        </Link>
       ) : null}
     </div>
   );
@@ -74,6 +88,7 @@ export function PageHeader({
   description?: ReactNode;
   actions?: ReactNode;
 }) {
+  useDocumentTitle(title);
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>

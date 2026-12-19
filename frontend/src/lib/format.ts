@@ -60,6 +60,17 @@ export const formatShortDay = (iso: string | Date, tz: string) =>
   fmt(iso, tz, "EEE d MMM");
 export const formatDateTime = (iso: string | Date, tz: string) =>
   `${formatShortDay(iso, tz)}, ${formatTime(iso, tz)}`;
+/** The same moment inside a sentence: "sáb 19 dic a las 6:00 a. m." (audit P3). */
+export const formatAt = (iso: string | Date, tz: string) =>
+  `${formatShortDay(iso, tz)} a las ${formatTime(iso, tz)}`;
+/** A week's range for the calendar header: "14 dic – 20 dic 2026". */
+export function formatRange(start: Date, end: Date, tz: string): string {
+  return `${fmt(start, tz, "d MMM")} – ${fmt(end, tz, "d MMM yyyy")}`;
+}
+/** An hour of the day for the occupancy table: "6 a. m.", "12 p. m.". */
+export function formatHour(hour: number): string {
+  return `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? "a. m." : "p. m."}`;
+}
 
 /** Monday 00:00 (studio time) of the week that contains `at`, returned as a UTC instant. */
 export function weekStart(at: Date, timeZone: string): Date {

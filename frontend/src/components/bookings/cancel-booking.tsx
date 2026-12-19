@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { useAuth } from "@/lib/auth";
 import { cancelDeadline, cancelsLate } from "@/lib/booking";
-import { formatShortDay, formatTime } from "@/lib/format";
+import { formatAt } from "@/lib/format";
 import type { MyBooking } from "@/lib/types";
 
 /**
@@ -36,7 +36,7 @@ export function CancelBookingButton({
   const { timezone } = useAuth();
   const now = useNow(30_000);
   const late = cancelsLate(booking, now);
-  const when = `${formatShortDay(booking.starts_at, timezone)} a las ${formatTime(booking.starts_at, timezone)}`;
+  const when = formatAt(booking.starts_at, timezone);
   const credit = clientName
     ? late
       ? `Ya pasó el límite de cancelación: ${clientName} libera el cupo pero no recupera el crédito.`

@@ -256,7 +256,7 @@ function SettingsForm({ studio }: { studio: Studio }) {
                   onClick={() =>
                     void navigator.clipboard
                       .writeText(link)
-                      .then(() => toast.success("Enlace copiado"))
+                      .then(() => toast.success("Enlace copiado."))
                   }
                 >
                   <Copy className="size-4" />

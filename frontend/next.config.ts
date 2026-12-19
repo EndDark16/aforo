@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // The idle "N" badge covered the bottom bar in screenshots and phone tests; errors still show.
+  devIndicators: false,
   turbopack: {
     rules: {
       "*.css": {

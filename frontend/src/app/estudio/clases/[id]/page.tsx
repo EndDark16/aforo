@@ -197,7 +197,9 @@ export default function RosterPage() {
               </p>
             ) : null}
             {markable.length === 0 ? (
-              <EmptyState title="No hay reservas confirmadas." />
+              <EmptyState title="No hay reservas confirmadas.">
+                Los clientes aparecen aquí en cuanto reservan.
+              </EmptyState>
             ) : null}
             {markable.map((b) => {
               // Before attendance opens nothing is marked yet, not even the default.
