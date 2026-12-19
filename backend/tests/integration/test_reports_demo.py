@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -15,6 +16,7 @@ from app.core.db import Database
 from app.modules.demo import service as demo
 from app.modules.demo.domain import CLIENTS, DEMO_SLUG
 from app.modules.demo.service import RESET_LOCK_KEY
+from app.modules.jobs import repository as jobs_repository
 from app.modules.studios import service as studios
 from scripts.admin import verify_ledger
 from tests import helpers
@@ -271,3 +273,32 @@ async def test_demo_activity_counts_what_people_create(
     assert after["bookings"] == before["bookings"] + 1
     assert after["refresh_tokens"] == before["refresh_tokens"] + 1
     assert after["idempotency_keys"] == before["idempotency_keys"] + 1
+
+
+async def test_purge_waits_for_an_outbox_batch_in_progress(client: httpx.AsyncClient, db: Database) -> None:
+    """The dispatcher may still be writing a notification for one of the studio's events."""
+    smoke = await helpers.register_studio(client, slug="e2e-smoke")
+    async with db.tenant(smoke.id) as uow:
+        await uow.emit("purchase.created", {"client_id": str(smoke.owner.user_id)})
+    locked = asyncio.Event()
+
+    async def dispatcher() -> None:
+        async with db.tenant(smoke.id) as uow:
+            event = await uow.one("SELECT id FROM outbox_events WHERE studio_id = :sid FOR UPDATE", {"sid": smoke.id})
+            locked.set()
+            await asyncio.sleep(0.3)
+            await uow.execute(
+                "INSERT INTO notifications (studio_id, user_id, event_id, template, subject, body_text, body_html) "
+                "VALUES (:sid, :uid, :eid, 'purchase.created', 's', 'x', 'x')",
+                {"sid": smoke.id, "uid": smoke.owner.user_id, "eid": event.id},
+            )
+
+    async def purge() -> int:
+        await locked.wait()
+        async with db.tenant(None) as uow:
+            return await jobs_repository.purge_studio(uow, "e2e-smoke")
+
+    _, purged = await asyncio.gather(dispatcher(), purge())
+    assert purged == 1
+    async with db.tenant(None) as uow:
+        assert await studios.find_by_slug(uow, "e2e-smoke") is None
