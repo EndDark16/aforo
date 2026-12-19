@@ -8,6 +8,7 @@ from typing import Any
 
 from app.core.clock import Clock
 from app.core.db import Database, UnitOfWork
+from app.core.errors import not_found
 from app.core.outbox import EventHandler, OutboxEvent
 from app.core.pagination import Page, clamp_limit, decode_cursor, encode_cursor
 from app.core.security import Principal
@@ -16,7 +17,7 @@ from app.modules.identity import service as identity
 from app.modules.notifications import repository
 from app.modules.notifications.domain import render
 from app.modules.notifications.email import EmailSender, StoreOnlySender
-from app.modules.notifications.schemas import NotificationOut
+from app.modules.notifications.schemas import NotificationOut, UnreadOut
 from app.modules.studios import service as studios
 
 
@@ -70,3 +71,14 @@ async def my_inbox(
     items = [NotificationOut.model_validate(r._mapping) for r in rows[:size]]
     nxt = encode_cursor(rows[size - 1].created_at, rows[size - 1].id) if len(rows) > size else None
     return Page[NotificationOut](items=items, next_cursor=nxt)
+
+
+async def unread_count(db: Database, principal: Principal) -> UnreadOut:
+    async with db.tenant(principal.studio_id) as uow:
+        return UnreadOut(unread=await repository.unread_count(uow, principal.user_id))
+
+
+async def mark_read(db: Database, principal: Principal, notification_id: uuid.UUID, *, clock: Clock) -> None:
+    async with db.tenant(principal.studio_id) as uow:
+        if not await repository.mark_read(uow, principal.user_id, notification_id, clock.now()):
+            raise not_found("Notification")

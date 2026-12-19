@@ -9,6 +9,7 @@ export const qk = {
   credits: ["credits"] as const,
   ledger: ["ledger"] as const,
   inbox: ["inbox"] as const,
+  unread: ["inbox", "unread"] as const,
   clients: ["clients"] as const,
   client: (id: string) => ["clients", id] as const,
   purchases: ["purchases"] as const,

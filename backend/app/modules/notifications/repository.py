@@ -54,7 +54,23 @@ async def page_for_user(
         clause = "AND (created_at, seq) < (:at, (SELECT n.seq FROM notifications n WHERE n.id = :nid))"
         params.update(at=after[0], nid=after[1])
     return await uow.all(
-        "SELECT id, template, subject, body_text, body_html, status, sent_at, created_at FROM notifications "
+        "SELECT id, template, subject, body_text, body_html, status, sent_at, read_at, created_at FROM notifications "
         f"WHERE user_id = :uid {clause} ORDER BY created_at DESC, seq DESC LIMIT :limit",
         params,
     )
+
+
+async def unread_count(uow: UnitOfWork, user_id: uuid.UUID) -> int:
+    value = await uow.scalar(
+        "SELECT count(*) FROM notifications WHERE user_id = :uid AND read_at IS NULL", {"uid": user_id}
+    )
+    return int(value)
+
+
+async def mark_read(uow: UnitOfWork, user_id: uuid.UUID, notification_id: uuid.UUID, at: datetime) -> bool:
+    """Only the recipient's own message; the first opening is the one remembered."""
+    row = await uow.first(
+        "UPDATE notifications SET read_at = coalesce(read_at, :at) WHERE id = :id AND user_id = :uid RETURNING id",
+        {"id": notification_id, "uid": user_id, "at": at},
+    )
+    return row is not None

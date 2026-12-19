@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { SessionDialog } from "@/components/client/session-dialog";
 import { PageHeader } from "@/components/states";
+import { OfferBanner } from "@/components/client/offer-banner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { WeekCalendar } from "@/components/week-calendar";
 import { api } from "@/lib/api";
@@ -56,20 +57,7 @@ export default function BookPage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      {offers.length > 0 ? (
-        <Alert className="mb-4 border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-          <AlertTitle>¡Se liberó un cupo para ti!</AlertTitle>
-          <AlertDescription>
-            {offers
-              .map(
-                (o) =>
-                  `${o.class_name} · ${formatDateTime(o.starts_at, timezone)}`,
-              )
-              .join(" — ")}
-            . Ábrela en el calendario para aceptarla antes de que venza.
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <OfferBanner offers={offers} />
       <WeekCalendar onSelect={setSelected} />
       <SessionDialog session={selected} onClose={() => setSelected(null)} />
     </>

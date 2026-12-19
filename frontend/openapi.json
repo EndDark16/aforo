@@ -4710,6 +4710,95 @@
         }
       }
     },
+    "/v1/notifications/me/unread": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "How many inbox messages are unread",
+        "operationId": "my_unread_v1_notifications_me_unread_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/{notification_id}/read": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Mark one of my inbox messages as read",
+        "operationId": "mark_read_v1_notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Notification Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Problem details. Possible codes: UNAUTHENTICATED",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 401,
+                  "detail": "This session is full",
+                  "code": "UNAUTHENTICATED"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem details. Possible codes: NOT_FOUND",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 404,
+                  "detail": "This session is full",
+                  "code": "NOT_FOUND"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem details. Possible codes: VALIDATION_ERROR",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 422,
+                  "detail": "This session is full",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/audit": {
       "get": {
         "tags": [
@@ -6687,6 +6776,18 @@
             ],
             "title": "Sent At"
           },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -8439,6 +8540,19 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TemplatePatch"
+      },
+      "UnreadOut": {
+        "properties": {
+          "unread": {
+            "type": "integer",
+            "title": "Unread"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unread"
+        ],
+        "title": "UnreadOut"
       },
       "UserOut": {
         "properties": {
