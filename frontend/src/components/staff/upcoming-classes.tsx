@@ -82,7 +82,7 @@ export function UpcomingClasses() {
                           data-over={over || undefined}
                           className={cn(
                             "flex items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-accent",
-                            over && "text-muted-foreground opacity-70",
+                            over && "text-muted-foreground",
                           )}
                         >
                           <span className="w-[4.75rem] shrink-0 font-medium whitespace-nowrap tabular-nums">

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 import {
   PASSWORD,
@@ -114,7 +114,11 @@ test("the owner sells a package and the client's balance goes up", async ({
 test("a client of another studio never sees Pulso's schedule", async ({
   page,
   request,
+  guard,
 }) => {
+  // Opening Pulso's class on purpose: the API must answer 403/404.
+  guard.expectHttpError(403, /\/v1\/sessions\/[^/]+\/roster$/);
+  guard.expectHttpError(404, /\/v1\/sessions\/[^/]+$/);
   const fx = await createStudio(request);
   const dani = await registerClient(request, fx, "Dani Prueba");
   const pulsoSession = await demoSessionId(request);

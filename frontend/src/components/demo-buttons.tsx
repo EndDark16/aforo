@@ -78,7 +78,7 @@ export function DemoButtons() {
             <Icon className="size-4" aria-hidden />
             {pending === role ? "Entrando…" : label}
           </span>
-          <span className="text-xs font-normal opacity-80">{hint}</span>
+          <span className="text-xs font-normal">{hint}</span>
         </Button>
       ))}
     </div>

@@ -186,17 +186,21 @@ export function WeekCalendar({
                 key={key}
                 type="button"
                 aria-pressed={selected}
-                aria-label={`${capitalize(formatDay(day, timezone))}${isToday ? ", hoy" : ""}`}
                 onClick={() => setPicked({ offset, key })}
                 className={cn(
                   "flex flex-col items-center rounded-lg py-1.5 text-xs transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
                   selected
                     ? "bg-foreground text-background"
                     : "hover:bg-accent",
-                  key < todayKey && !selected && "opacity-50",
+                  key < todayKey && !selected && "text-muted-foreground",
                 )}
               >
+                {/* Visible letters and number, with the full day for screen readers. */}
                 <span aria-hidden>{WEEKDAY_LETTERS[i]}</span>
+                <span className="sr-only">
+                  {capitalize(formatDay(day, timezone))}
+                  {isToday ? ", hoy" : ""}
+                </span>
                 <span
                   aria-hidden
                   className={cn(
@@ -295,7 +299,7 @@ function SessionCard({
         data-testid="session-card"
         className={cn(
           "flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/50 hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-          dimmed && "opacity-60",
+          dimmed && "bg-muted/50 text-muted-foreground",
         )}
       >
         <span

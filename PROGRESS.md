@@ -19,8 +19,8 @@ v1.0.0 is published and running in production.
 | 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | Done | #39 |
 | 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | Done | #40 |
 | 7 | I13–I17: dashboard, schedule, audit, settings, packages | Done | #41 |
-| 8 | P1–P7: titles, free spots, dates, demo names, home, empty states, tone and focus | In review | #42 |
-| 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Pending | — |
+| 8 | P1–P7: titles, free spots, dates, demo names, home, empty states, tone and focus | Done | #42 |
+| 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | In review | — |
 
 Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/before/`, captured with
 `frontend/scripts/ux-screenshots.mjs` (demo logins only read data).
@@ -143,6 +143,21 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   gone (`useReturnFocus`).
 - **CI.** The studio purge locks the studio's outbox events first (migration 0005), so a dispatcher
   batch still writing notifications no longer makes the smoke wipe fail.
+
+- **Gates.** `e2e/a11y.spec.ts` runs axe (WCAG 2.1 A/AA) on every route of `e2e/routes.ts` at 375
+  and 1366 px and fails on any serious or critical violation; it runs in the CI e2e job next to the
+  overflow test. Fixes it forced: `--muted-foreground` darkened to `oklch(0.5 0 0)` (4.5:1 on the
+  tinted secondary background), dimmed rows use the muted colour instead of `opacity`, and the
+  calendar day buttons name themselves with screen-reader text instead of an `aria-label` that did
+  not match the visible number.
+- **Lighthouse.** `scripts/lighthouse.mjs` audits inicio, reservar and panel in mobile mode on a
+  production build, signing in through the demo inside the same Chrome profile; it fails below A11y
+  95, BP 95, Perf 85 and when a page is audited as a redirect. Reports and `summary.json` live in
+  `docs/ux/lighthouse/`. It is run by hand (locally and against production), not in CI: scores on
+  shared CI machines swing too much to gate merges on.
+- **Console guard.** Every spec imports `test` from `e2e/fixtures.ts`; tests that provoke an error
+  on purpose declare it with `guard.expectHttpError`.
+- **Audit table.** `docs/ux/AUDIT.md` lists each finding, its fix, its PR and before/after links.
 
 ## Releases
 | Version | Status | Content |

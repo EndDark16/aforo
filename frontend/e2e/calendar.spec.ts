@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 import { PASSWORD, createStudio, registerClient, sell } from "./api";
 import { signIn } from "./helpers";
