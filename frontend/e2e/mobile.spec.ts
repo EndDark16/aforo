@@ -58,7 +58,10 @@ for (const [who, nav] of Object.entries(PHONE_NAV)) {
   }) => {
     await enterDemo(page, who as keyof typeof PHONE_NAV);
     const bar = page.getByRole("navigation", { name: "Accesos rápidos" });
-    await expect(bar.getByRole("link")).toHaveText([...nav.bar]);
+    // The inbox link may also say how many messages are unread.
+    await expect(bar.getByRole("link")).toHaveText(
+      nav.bar.map((label) => new RegExp(`^${label}(, \\d+ sin leer)?$`)),
+    );
 
     await page.getByRole("button", { name: "Abrir menú" }).click();
     const menu = page.getByRole("dialog");
