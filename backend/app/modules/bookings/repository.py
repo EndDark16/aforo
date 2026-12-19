@@ -61,18 +61,41 @@ async def roster(uow: UnitOfWork, session_id: uuid.UUID) -> list[Row[Any]]:
     )
 
 
+_CLIENT_BOOKING = (
+    "SELECT b.id, b.session_id, b.client_id, b.status, b.source, b.cancelled_at, b.created_at, "
+    "s.starts_at, s.ends_at, s.status AS session_status, ct.name AS class_name, ct.color, "
+    "u.full_name AS coach_name "
+    "FROM bookings b JOIN class_sessions s ON s.id = b.session_id "
+    "JOIN class_types ct ON ct.id = s.class_type_id LEFT JOIN users u ON u.id = s.coach_id "
+)
+# Still to come: a confirmed seat in a class that has not ended. Everything else is history.
+_AHEAD = "(b.status = 'confirmed' AND s.ends_at >= :now)"
+
+
 async def for_client(
-    uow: UnitOfWork, client_id: uuid.UUID, *, upcoming: bool, now: datetime, limit: int
+    uow: UnitOfWork,
+    client_id: uuid.UUID,
+    *,
+    upcoming: bool,
+    now: datetime,
+    limit: int,
+    after: tuple[datetime, uuid.UUID] | None = None,
 ) -> list[Row[Any]]:
-    cmp, order = (">=", "ASC") if upcoming else ("<", "DESC")
+    """Upcoming bookings soonest first, or the history most recent class first (keyset pages)."""
+    params: dict[str, Any] = {"c": client_id, "now": now, "limit": limit}
+    if upcoming:
+        return await uow.all(
+            _CLIENT_BOOKING + f"WHERE b.client_id = :c AND {_AHEAD} ORDER BY s.starts_at, b.id LIMIT :limit",
+            params,
+        )
+    keyset = ""
+    if after is not None:
+        keyset = "AND (s.starts_at, b.id) < (:at, :bid) "
+        params.update(at=after[0], bid=after[1])
     return await uow.all(
-        "SELECT b.id, b.session_id, b.client_id, b.status, b.source, b.cancelled_at, b.created_at, "
-        "s.starts_at, s.ends_at, s.status AS session_status, ct.name AS class_name, ct.color, "
-        "u.full_name AS coach_name "
-        "FROM bookings b JOIN class_sessions s ON s.id = b.session_id "
-        "JOIN class_types ct ON ct.id = s.class_type_id LEFT JOIN users u ON u.id = s.coach_id "
-        f"WHERE b.client_id = :c AND s.ends_at {cmp} :now ORDER BY s.starts_at {order} LIMIT :limit",
-        {"c": client_id, "now": now, "limit": limit},
+        _CLIENT_BOOKING + f"WHERE b.client_id = :c AND NOT {_AHEAD} {keyset}"
+        "ORDER BY s.starts_at DESC, b.id DESC LIMIT :limit",
+        params,
     )
 
 

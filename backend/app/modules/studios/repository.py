@@ -128,3 +128,21 @@ async def public_by_slug(uow: UnitOfWork, slug: str) -> Row[Any] | None:
 
 async def user_studio_count(uow: UnitOfWork, user_id: uuid.UUID) -> int:
     return int(await uow.scalar("SELECT app_user_studio_count(:uid)", {"uid": user_id}))
+
+
+async def client_summaries(uow: UnitOfWork, user_ids: list[uuid.UUID], now: datetime) -> dict[uuid.UUID, Row[Any]]:
+    """Usable credits, the next expiry and the last class attended, per client."""
+    if not user_ids:
+        return {}
+    rows = await uow.all(
+        "SELECT m.user_id, "
+        "(SELECT coalesce(sum(l.remaining), 0) FROM credit_lots l "
+        " WHERE l.client_id = m.user_id AND l.remaining > 0 AND l.expires_at > :now) AS credits_available, "
+        "(SELECT min(l.expires_at) FROM credit_lots l "
+        " WHERE l.client_id = m.user_id AND l.remaining > 0 AND l.expires_at > :now) AS next_expiry, "
+        "(SELECT max(s.starts_at) FROM bookings b JOIN class_sessions s ON s.id = b.session_id "
+        " WHERE b.client_id = m.user_id AND b.status = 'attended') AS last_visit "
+        "FROM studio_members m WHERE m.role = 'client' AND m.user_id = ANY(:ids)",
+        {"ids": user_ids, "now": now},
+    )
+    return {r.user_id: r for r in rows}

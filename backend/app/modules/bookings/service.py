@@ -6,6 +6,7 @@ Lock order everywhere: class_sessions row -> credit_lots -> waitlist_entries.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -14,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.clock import Clock
 from app.core.db import Database, UnitOfWork, constraint_name
 from app.core.errors import AppError, not_found
+from app.core.pagination import Page, clamp_limit, decode_cursor, encode_cursor
 from app.core.security import Principal
 from app.modules.audit import service as audit
 from app.modules.bookings import repository
@@ -125,7 +127,10 @@ async def count_no_shows_since(uow: UnitOfWork, client_id: uuid.UUID, since: dat
     return await repository.count_no_shows_since(uow, client_id, since)
 
 
-async def client_bookings(uow: UnitOfWork, client_id: uuid.UUID, now: datetime, limit: int = 50) -> MyBookingsOut:
+HISTORY_PAGE = 20
+
+
+async def _my_booking_mapper(uow: UnitOfWork) -> Callable[[Any], MyBookingOut]:
     ctx = await studios.current(uow)
     cutoff = timedelta(hours=ctx.policies.cancel_cutoff_hours)
 
@@ -134,9 +139,43 @@ async def client_bookings(uow: UnitOfWork, client_id: uuid.UUID, now: datetime, 
         data["late_cancel_from"] = r.starts_at - cutoff
         return MyBookingOut.model_validate(data)
 
+    return to_out
+
+
+async def client_history(
+    uow: UnitOfWork, client_id: uuid.UUID, now: datetime, *, cursor: str | None, limit: int | None
+) -> Page[MyBookingOut]:
+    size = clamp_limit(limit) if limit is not None else HISTORY_PAGE
+    to_out = await _my_booking_mapper(uow)
+    rows = await repository.for_client(
+        uow, client_id, upcoming=False, now=now, limit=size + 1, after=decode_cursor(cursor)
+    )
+    nxt = encode_cursor(rows[size - 1].starts_at, rows[size - 1].id) if len(rows) > size else None
+    return Page[MyBookingOut](items=[to_out(r) for r in rows[:size]], next_cursor=nxt)
+
+
+async def client_bookings(uow: UnitOfWork, client_id: uuid.UUID, now: datetime, limit: int = 50) -> MyBookingsOut:
+    to_out = await _my_booking_mapper(uow)
     upcoming = [to_out(r) for r in await repository.for_client(uow, client_id, upcoming=True, now=now, limit=limit)]
-    past = [to_out(r) for r in await repository.for_client(uow, client_id, upcoming=False, now=now, limit=limit)]
-    return MyBookingsOut(upcoming=upcoming, past=past)
+    history = await client_history(uow, client_id, now, cursor=None, limit=None)
+    return MyBookingsOut(upcoming=upcoming, past=history.items, past_next_cursor=history.next_cursor)
+
+
+async def my_history(
+    db: Database, principal: Principal, clock: Clock, *, cursor: str | None, limit: int | None
+) -> Page[MyBookingOut]:
+    async with db.tenant(principal.studio_id) as uow:
+        return await client_history(uow, principal.user_id, clock.now(), cursor=cursor, limit=limit)
+
+
+async def staff_client_history(
+    db: Database, principal: Principal, client_id: uuid.UUID, clock: Clock, *, cursor: str | None, limit: int | None
+) -> Page[MyBookingOut]:
+    async with db.tenant(principal.studio_id) as uow:
+        member = await studios.get_membership(uow, client_id)
+        if member is None or member.role != "client":
+            raise not_found("Client")
+        return await client_history(uow, client_id, clock.now(), cursor=cursor, limit=limit)
 
 
 # ---------------------------------------------------------------- 9.1 book

@@ -168,8 +168,13 @@ async def add_to_lot(uow: UnitOfWork, lot_id: uuid.UUID, amount: int, expires_at
 
 
 async def client_lots(uow: UnitOfWork, client_id: uuid.UUID) -> list[Row[Any]]:
+    """The client's lots with the package each came from (audit I11), latest expiry first."""
     return await uow.all(
-        f"SELECT {_LOT_COLS} FROM credit_lots WHERE client_id = :cid ORDER BY expires_at DESC, created_at DESC",
+        "SELECT l.id, l.client_id, l.purchase_id, l.granted, l.remaining, l.expires_at, l.created_at, "
+        "p.name AS package_name, pu.created_at AS purchased_at "
+        "FROM credit_lots l LEFT JOIN purchases pu ON pu.id = l.purchase_id "
+        "LEFT JOIN packages p ON p.id = pu.package_id "
+        "WHERE l.client_id = :cid ORDER BY l.expires_at DESC, l.created_at DESC",
         {"cid": client_id},
     )
 

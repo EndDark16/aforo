@@ -49,6 +49,10 @@ class MemberOut(BaseModel):
     blocked_until: datetime | None
     is_demo: bool
     created_at: datetime
+    # Filled in the client list (audit I8): what the front desk looks for at a glance.
+    credits_available: int | None = None
+    next_expiry: datetime | None = None
+    last_visit: datetime | None = None
 
 
 class PublicStudioOut(BaseModel):

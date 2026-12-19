@@ -140,11 +140,24 @@ async def member_profile(uow: UnitOfWork, user_id: uuid.UUID, role: str) -> Memb
 
 
 async def list_member_profiles(
-    uow: UnitOfWork, *, role: str, search: str | None, cursor: str | None, limit: int | None
+    uow: UnitOfWork,
+    *,
+    role: str,
+    search: str | None,
+    cursor: str | None,
+    limit: int | None,
+    now: datetime | None = None,
 ) -> Page[MemberOut]:
     size = clamp_limit(limit)
     rows = await repository.list_members(uow, role=role, search=search, limit=size, after=decode_cursor(cursor))
     items = [MemberOut.model_validate(r._mapping) for r in rows[:size]]
+    if role == "client" and now is not None:
+        summaries = await repository.client_summaries(uow, [i.user_id for i in items], now)
+        for item in items:
+            if (summary := summaries.get(item.user_id)) is not None:
+                item.credits_available = int(summary.credits_available)
+                item.next_expiry = summary.next_expiry
+                item.last_visit = summary.last_visit
     nxt = encode_cursor(rows[size - 1].created_at, rows[size - 1].id) if len(rows) > size else None
     return Page[MemberOut](items=items, next_cursor=nxt)
 

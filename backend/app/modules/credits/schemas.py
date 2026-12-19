@@ -51,6 +51,8 @@ class LotOut(BaseModel):
     expires_at: datetime
     created_at: datetime
     expired: bool
+    package_name: str | None = None
+    purchased_at: datetime | None = None
 
 
 class PurchaseOut(BaseModel):

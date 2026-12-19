@@ -226,13 +226,16 @@ class ClientDetailOut(BaseModel):
 @router.get("/v1/clients", response_model=Page[MemberOut], responses=errors("FORBIDDEN"))
 async def list_clients(
     db: DbDep,
+    clock: ClockDep,
     principal: StaffDep,
     q: Annotated[str | None, Query(max_length=80, description="Name, email or phone")] = None,
     cursor: str | None = None,
     limit: Annotated[int | None, Query(ge=1, le=100)] = None,
 ) -> Page[MemberOut]:
     async with db.tenant(principal.studio_id) as uow:
-        return await studios.list_member_profiles(uow, role="client", search=q, cursor=cursor, limit=limit)
+        return await studios.list_member_profiles(
+            uow, role="client", search=q, cursor=cursor, limit=limit, now=clock.now()
+        )
 
 
 @router.post(

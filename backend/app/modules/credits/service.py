@@ -37,6 +37,8 @@ def _lot_out(row: Any, now: datetime) -> LotOut:
         expires_at=row.expires_at,
         created_at=row.created_at,
         expired=not is_lot_live(row.expires_at, now),
+        package_name=getattr(row, "package_name", None),
+        purchased_at=getattr(row, "purchased_at", None),
     )
 
 

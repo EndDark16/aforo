@@ -3068,6 +3068,196 @@
         }
       }
     },
+    "/v1/bookings/me/history": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "My past and cancelled bookings, most recent class first",
+        "operationId": "my_history_v1_bookings_me_history_get",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_MyBookingOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clients/{client_id}/bookings/history": {
+      "get": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "A client's past and cancelled bookings (staff)",
+        "operationId": "client_history_v1_clients__client_id__bookings_history_get",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Client Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_MyBookingOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem details. Possible codes: UNAUTHENTICATED",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 401,
+                  "detail": "This session is full",
+                  "code": "UNAUTHENTICATED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem details. Possible codes: FORBIDDEN",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 403,
+                  "detail": "This session is full",
+                  "code": "FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem details. Possible codes: NOT_FOUND",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 404,
+                  "detail": "This session is full",
+                  "code": "NOT_FOUND"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem details. Possible codes: VALIDATION_ERROR",
+            "content": {
+              "application/problem+json": {
+                "example": {
+                  "type": "https://aforo.app/problems/session-full",
+                  "title": "Session is full",
+                  "status": 422,
+                  "detail": "This session is full",
+                  "code": "VALIDATION_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/bookings/{booking_id}/cancel": {
       "post": {
         "tags": [
@@ -6004,6 +6194,29 @@
           "expired": {
             "type": "boolean",
             "title": "Expired"
+          },
+          "package_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Name"
+          },
+          "purchased_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchased At"
           }
         },
         "type": "object",
@@ -6120,6 +6333,41 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "credits_available": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits Available"
+          },
+          "next_expiry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Expiry"
+          },
+          "last_visit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Visit"
           }
         },
         "type": "object",
@@ -6263,6 +6511,17 @@
             },
             "type": "array",
             "title": "Past"
+          },
+          "past_next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Past Next Cursor"
           }
         },
         "type": "object",
@@ -6780,6 +7039,33 @@
           "items"
         ],
         "title": "Page[MemberOut]"
+      },
+      "Page_MyBookingOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyBookingOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "Page[MyBookingOut]"
       },
       "Page_NotificationOut_": {
         "properties": {

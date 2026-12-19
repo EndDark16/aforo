@@ -476,6 +476,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bookings/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My past and cancelled bookings, most recent class first */
+        get: operations["my_history_v1_bookings_me_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{client_id}/bookings/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A client's past and cancelled bookings (staff) */
+        get: operations["client_history_v1_clients__client_id__bookings_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bookings/{booking_id}/cancel": {
         parameters: {
             query?: never;
@@ -1301,6 +1335,10 @@ export interface components {
             created_at: string;
             /** Expired */
             expired: boolean;
+            /** Package Name */
+            package_name?: string | null;
+            /** Purchased At */
+            purchased_at?: string | null;
         };
         /** MeOut */
         MeOut: {
@@ -1343,6 +1381,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Credits Available */
+            credits_available?: number | null;
+            /** Next Expiry */
+            next_expiry?: string | null;
+            /** Last Visit */
+            last_visit?: string | null;
         };
         /** MonthRevenue */
         MonthRevenue: {
@@ -1396,6 +1440,8 @@ export interface components {
             upcoming: components["schemas"]["MyBookingOut"][];
             /** Past */
             past: components["schemas"]["MyBookingOut"][];
+            /** Past Next Cursor */
+            past_next_cursor?: string | null;
         };
         /** MyWaitlistOut */
         MyWaitlistOut: {
@@ -1588,6 +1634,13 @@ export interface components {
         Page_MemberOut_: {
             /** Items */
             items: components["schemas"]["MemberOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[MyBookingOut] */
+        Page_MyBookingOut_: {
+            /** Items */
+            items: components["schemas"]["MyBookingOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -5139,6 +5192,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyBookingsOut"];
+                };
+            };
+        };
+    };
+    my_history_v1_bookings_me_history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_MyBookingOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_history_v1_clients__client_id__bookings_history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_MyBookingOut_"];
+                };
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 403,
+                     *       "detail": "This session is full",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 404,
+                     *       "detail": "This session is full",
+                     *       "code": "NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
                 };
             };
         };
