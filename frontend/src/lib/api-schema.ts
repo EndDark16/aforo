@@ -1254,6 +1254,11 @@ export interface components {
              * @example 4
              */
             weeks: number;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
         };
         /** GenerateOut */
         GenerateOut: {
@@ -2101,6 +2106,21 @@ export interface components {
             revenue_month_cop: number;
             /** Sales Month */
             sales_month: number;
+            /**
+             * Revenue Prev Month Cop
+             * @default 0
+             */
+            revenue_prev_month_cop: number;
+            /**
+             * Occupancy Month
+             * @default 0
+             */
+            occupancy_month: number;
+            /**
+             * Occupancy Prev Month
+             * @default 0
+             */
+            occupancy_prev_month: number;
             /** No Shows 30D */
             no_shows_30d: number;
             /** Waitlist Active */

@@ -25,7 +25,13 @@ import {
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { WEEKDAYS, formatCOP, formatShortDay } from "@/lib/format";
+import {
+  WEEKDAYS,
+  formatCOP,
+  formatCOPShort,
+  formatShortDay,
+  percentChange,
+} from "@/lib/format";
 import { qk } from "@/lib/queries";
 import type {
   ExpiringLot,
@@ -59,15 +65,33 @@ function Stat({
   label,
   value,
   hint,
+  href,
 }: {
   label: string;
   value: string;
   hint?: string;
+  /** The page behind the figure, for the cards that have one. */
+  href?: string;
 }) {
   return (
-    <Card>
+    <Card
+      className={
+        href ? "relative transition-colors hover:bg-accent/50" : undefined
+      }
+    >
       <CardHeader className="pb-1">
-        <CardDescription>{label}</CardDescription>
+        <CardDescription>
+          {href ? (
+            <Link
+              href={href}
+              className="after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+            >
+              {label}
+            </Link>
+          ) : (
+            label
+          )}
+        </CardDescription>
         <CardTitle className="text-2xl whitespace-nowrap tabular-nums xl:text-3xl">
           {value}
         </CardTitle>
@@ -79,6 +103,18 @@ function Stat({
       ) : null}
     </Card>
   );
+}
+
+/** "+12 % vs. el mismo periodo del mes pasado ($ 1.000.000)". */
+function versus(
+  current: number,
+  previous: number,
+  show: (v: number) => string,
+): string {
+  const change = percentChange(current, previous);
+  return change
+    ? `${change} vs. el mismo periodo del mes pasado (${show(previous)})`
+    : "Sin datos del mes pasado para comparar";
 }
 
 function Heatmap({ data }: { data: Occupancy }) {
@@ -128,15 +164,13 @@ function Heatmap({ data }: { data: Occupancy }) {
                 return (
                   <td
                     key={wd}
-                    className="h-9 rounded-md text-center tabular-nums"
+                    className="h-9 rounded-md text-center font-medium tabular-nums"
                     style={{
                       backgroundColor: c
-                        ? `color-mix(in oklch, var(--primary) ${Math.max(8, pct ?? 0)}%, transparent)`
+                        ? // Capped so the dark figures stay readable on every cell (audit I13).
+                          `color-mix(in oklch, var(--primary) ${Math.min(70, Math.max(8, Math.round((pct ?? 0) * 0.7)))}%, var(--card))`
                         : "var(--muted)",
-                      color:
-                        pct !== null && pct > 60
-                          ? "var(--primary-foreground)"
-                          : undefined,
+                      color: "var(--foreground)",
                     }}
                     title={c ? `${pct}% en ${c.sessions} clases` : "Sin clases"}
                   >
@@ -193,30 +227,38 @@ function Dashboard() {
         title="Panel"
         description="Cómo va tu estudio hoy y este mes."
       />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Six figures in rows of two or three, never a half-empty row (audit I13). */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat
           label="Ingresos del mes"
           value={formatCOP(s.revenue_month_cop)}
-          hint={`${s.sales_month} ventas`}
+          hint={`${s.sales_month} ventas · ${versus(s.revenue_month_cop, s.revenue_prev_month_cop ?? 0, formatCOP)}`}
         />
         <Stat
-          label="Ocupación 7 días"
-          value={`${Math.round(s.occupancy_7d * 100)}%`}
+          label="Ocupación del mes"
+          value={`${Math.round((s.occupancy_month ?? 0) * 100)}%`}
+          hint={versus(
+            s.occupancy_month ?? 0,
+            s.occupancy_prev_month ?? 0,
+            (v) => `${Math.round(v * 100)}%`,
+          )}
         />
         <Stat
           label="Clases hoy"
           value={String(s.sessions_today)}
           hint={`${s.bookings_today} reservas`}
+          href="/estudio"
         />
         <Stat
           label="Clientes con créditos"
           value={`${s.clients_with_credits}/${s.clients_total}`}
+          href="/estudio/clientes"
         />
         <Stat label="Inasistencias (30 días)" value={String(s.no_shows_30d)} />
         <Stat label="Personas en espera" value={String(s.waitlist_active)} />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Ocupación promedio</CardTitle>
@@ -257,8 +299,8 @@ function Dashboard() {
                     tickLine={false}
                     axisLine={false}
                     fontSize={11}
-                    width={60}
-                    tickFormatter={(v: number) => `${Math.round(v / 1000)}k`}
+                    width={64}
+                    tickFormatter={(v: number) => formatCOPShort(v)}
                   />
                   <Tooltip
                     formatter={(v) => formatCOP(Number(v))}
@@ -280,7 +322,7 @@ function Dashboard() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Ventas del mes por paquete</CardTitle>

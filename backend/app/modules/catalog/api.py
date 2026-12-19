@@ -96,4 +96,4 @@ async def delete_template(db: DbDep, principal: OwnerDep, template_id: uuid.UUID
     summary="Create sessions from active templates (idempotent)",
 )
 async def generate(db: DbDep, clock: ClockDep, principal: OwnerDep, body: GenerateIn) -> GenerateOut:
-    return await service.generate(db, principal, body.weeks, clock)
+    return await service.generate(db, principal, body.weeks, clock, dry_run=body.dry_run)

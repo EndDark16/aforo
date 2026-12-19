@@ -80,11 +80,21 @@ async def test_templates_and_idempotent_generation(client: httpx.AsyncClient) ->
         headers=studio.owner.headers,
         json={"class_type_id": str(tid), "weekday": 0, "start_time": "06:00", "capacity": 4},
     )
+    # A dry run says how many classes the button would create, and creates none (audit I14).
+    preview = await client.post(
+        "/v1/schedule/generate", headers=studio.owner.headers, json={"weeks": 2, "dry_run": True}
+    )
+    assert preview.json()["created"] == 3 and preview.json()["skipped_existing"] == 0
     first = await client.post("/v1/schedule/generate", headers=studio.owner.headers, json={"weeks": 2})
     assert first.status_code == 200
+    assert first.json() == preview.json()
     assert first.json()["created"] == 3  # Tue wk1, Mon wk2, Tue wk2
     again = await client.post("/v1/schedule/generate", headers=studio.owner.headers, json={"weeks": 2})
     assert again.json() == {**first.json(), "created": 0, "skipped_existing": 3}
+    repeat = await client.post(
+        "/v1/schedule/generate", headers=studio.owner.headers, json={"weeks": 2, "dry_run": True}
+    )
+    assert repeat.json()["created"] == 0 and repeat.json()["skipped_existing"] == 3
     sessions = await client.get(
         "/v1/sessions",
         headers=studio.owner.headers,

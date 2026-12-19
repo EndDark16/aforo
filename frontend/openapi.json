@@ -6026,6 +6026,11 @@
             "examples": [
               4
             ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -8292,6 +8297,21 @@
           "sales_month": {
             "type": "integer",
             "title": "Sales Month"
+          },
+          "revenue_prev_month_cop": {
+            "type": "integer",
+            "title": "Revenue Prev Month Cop",
+            "default": 0
+          },
+          "occupancy_month": {
+            "type": "number",
+            "title": "Occupancy Month",
+            "default": 0
+          },
+          "occupancy_prev_month": {
+            "type": "number",
+            "title": "Occupancy Prev Month",
+            "default": 0
           },
           "no_shows_30d": {
             "type": "integer",

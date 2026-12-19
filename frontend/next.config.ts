@@ -34,6 +34,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // The schedule page was called "catálogo" before audit I14; old links keep working.
+    return [
+      {
+        source: "/estudio/catalogo",
+        destination: "/estudio/horario",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }];
   },

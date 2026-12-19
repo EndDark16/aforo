@@ -92,6 +92,16 @@ async def insert_session(uow: UnitOfWork, fields: dict[str, Any]) -> bool:
     return row is not None
 
 
+async def existing_occurrences(uow: UnitOfWork, start: datetime, end: datetime) -> set[tuple[uuid.UUID, datetime]]:
+    """(template, start) of the sessions already generated in a range, to preview a generation."""
+    rows = await uow.all(
+        "SELECT template_id, starts_at FROM class_sessions "
+        "WHERE template_id IS NOT NULL AND starts_at >= :start AND starts_at <= :end",
+        {"start": start, "end": end},
+    )
+    return {(r.template_id, r.starts_at) for r in rows}
+
+
 async def list_sessions(
     uow: UnitOfWork, *, start: datetime, end: datetime, coach_id: uuid.UUID | None
 ) -> list[Row[Any]]:
