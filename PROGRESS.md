@@ -1,9 +1,8 @@
 # Aforo — Progress
 
 ## Current phase
-v1.1.0 (UX audit, `docs/ux/AUDIT.md`): fixing the audit findings in document order, one PR per
-group: C2 → C1 → C3 → C4/C5 → I1–I6 → I7–I12 → I13–I17 → P1–P7 → quality gates → release.
-v1.0.0 is published and running in production.
+v1.1.0 (UX audit, `docs/ux/AUDIT.md`) is published and running in production: all 29 findings
+(C1–C5, I1–I17, P1–P7) fixed, one PR per group, quality gates in CI. Nothing is pending.
 
 - Web: https://aforo-reservas-one.vercel.app (Vercel)
 - API: https://aforo-api-5rzb.onrender.com (Render, free plan), docs at `/docs`
@@ -21,7 +20,7 @@ v1.0.0 is published and running in production.
 | 7 | I13–I17: dashboard, schedule, audit, settings, packages | Done | #41 |
 | 8 | P1–P7: titles, free spots, dates, demo names, home, empty states, tone and focus | Done | #42 |
 | 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Done | #43 |
-| 10 | README for v1.1.0, smoke-prod waits for the deployed backend commit, release | In review | — |
+| 10 | README for v1.1.0, smoke-prod waits for the deployed backend commit, release | Done | #44, #35 |
 
 Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/before/`, captured with
 `frontend/scripts/ux-screenshots.mjs` (demo logins only read data).
@@ -174,6 +173,13 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
 | v0.2.0 | Published 2026-12-18 | Web app (#22): clients, coaches, owners |
 | v0.3.0 | Published 2026-12-18 | Spec §11 gaps (#26), Compose E2E, prod smoke, npm audit |
 | v1.0.0 | Published 2026-12-18 | Load test, docs, ADRs, Render Blueprint (#27); production fixes (#30, #31) |
+| v1.1.0 | Published 2026-12-19 | UX audit C1–C5, I1–I17, P1–P7 (#34–#44); axe, Lighthouse and console gates |
+
+Production check for v1.1.0 (2026-12-19): demo reset, smoke-prod walk of the three roles in
+`e2e-smoke` passed, and a read-only query on Neon found in `pulso-demo` only the 69 seeded members
+(1 owner, 2 coaches, 66 clients), no test accounts, no test audit entries, no purchases before
+5 a.m., and no `e2e-smoke` studio left. Lighthouse mobile in production: inicio 95/100/96,
+reservar 100/100/100, panel 100/100/100 (Perf/A11y/BP).
 
 ## Done
 - Backend modular monolith (12 modules), migrations 0001/0002 (forced RLS, app role, SECURITY DEFINER).
