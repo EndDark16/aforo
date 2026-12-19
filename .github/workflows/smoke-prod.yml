@@ -30,13 +30,18 @@ jobs:
         run: echo "API_BASE_URL is not set yet; nothing to check."
       - uses: actions/checkout@v5
         if: env.API_BASE_URL != ''
+        with:
+          fetch-depth: 0
       - name: Wait for the new deploy
         if: env.API_BASE_URL != '' && github.event_name == 'push'
+        # Render builds from `rootDir: backend` and redeploys only when that folder changes, so the
+        # API serves the last commit that touched backend/, not always the pushed one.
         run: |
+          wanted=$(git log -1 --format=%H -- backend)
           for i in $(seq 1 40); do
             commit=$(curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS "$API_BASE_URL/health" | jq -r .commit)
-            if [ "$commit" = "$GITHUB_SHA" ]; then echo "Serving $commit"; exit 0; fi
-            echo "Serving ${commit:-nothing yet}, waiting for $GITHUB_SHA"; sleep 30
+            if [ "$commit" = "$wanted" ]; then echo "Serving $commit"; exit 0; fi
+            echo "Serving ${commit:-nothing yet}, waiting for $wanted"; sleep 30
           done
           echo "The deploy did not go live in 20 minutes"; exit 1
       - uses: astral-sh/setup-uv@v7

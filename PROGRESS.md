@@ -20,7 +20,8 @@ v1.0.0 is published and running in production.
 | 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | Done | #40 |
 | 7 | I13–I17: dashboard, schedule, audit, settings, packages | Done | #41 |
 | 8 | P1–P7: titles, free spots, dates, demo names, home, empty states, tone and focus | Done | #42 |
-| 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | In review | — |
+| 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Done | #43 |
+| 10 | README for v1.1.0, smoke-prod waits for the deployed backend commit, release | In review | — |
 
 Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/before/`, captured with
 `frontend/scripts/ux-screenshots.mjs` (demo logins only read data).
@@ -158,6 +159,13 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
 - **Console guard.** Every spec imports `test` from `e2e/fixtures.ts`; tests that provoke an error
   on purpose declare it with `guard.expectHttpError`.
 - **Audit table.** `docs/ux/AUDIT.md` lists each finding, its fix, its PR and before/after links.
+
+- **Deploy wait.** Render builds from `rootDir: backend` and redeploys only when `backend/` changes,
+  so after the frontend-only PRs #42 and #43 the API correctly kept serving `d693cbe` and smoke-prod
+  waited 20 minutes for a deploy that never comes. The wait now expects the last commit that touched
+  `backend/`. Vercel deploys the web app on every push.
+- **Version.** All v1.1.0 commits are `fix:`/`test:`/`docs:`, so release-please proposed 1.0.1; the
+  README PR carries `Release-As: 1.1.0` in its squash body, as the mission asks for v1.1.0.
 
 ## Releases
 | Version | Status | Content |

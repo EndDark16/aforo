@@ -12,7 +12,10 @@ Booking SaaS for boutique fitness studios: class packages, limited spots, a wait
 ledger that always adds up. Multi-tenant on PostgreSQL row-level security, built with FastAPI and
 Next.js.
 
-![Client calendar: seats left per class](docs/images/client-calendar.png)
+<p>
+  <img src="docs/images/client-calendar-375.jpg" alt="Client calendar on a phone: today's classes with free spots" width="260">
+  <img src="docs/images/owner-dashboard-1366.jpg" alt="Owner dashboard: revenue, occupancy and a heat map by day and hour" width="560">
+</p>
 
 ## The problem
 
@@ -25,8 +28,9 @@ auditable credit history, while keeping every studio's data invisible to every o
 
 ## Try the demo
 
-Open the [live demo](https://aforo-reservas-one.vercel.app) and choose **Entrar como cliente**,
-**coach** or **dueña**: one click, no sign-up. The demo studio *Pulso Studio* is reset every night.
+Open the [live demo](https://aforo-reservas-one.vercel.app) and choose **Entrar como Valentina ·
+cliente**, **Andrés · coach** or **Laura · dueña**: one click, no sign-up. The demo studio *Pulso
+Studio* holds six months of believable activity and is reset every night.
 
 - **Client:** book and cancel classes, join a waitlist, see credits and the inbox.
 - **Coach:** today's and tomorrow's classes, rosters, attendance.
@@ -157,8 +161,9 @@ flowchart LR
 Sequence diagrams and the data model are in [docs/architecture.md](docs/architecture.md); every
 decision is in [docs/adr](docs/adr/README.md).
 
-| ![Owner dashboard](docs/images/owner-dashboard.png) | ![Landing](docs/images/landing.png) |
-|---|---|
+| Coach, phone | Home page | Audit log |
+|---|---|---|
+| <img src="docs/images/coach-today-375.jpg" alt="Coach view: today's and tomorrow's classes in time order" width="200"> | <img src="docs/images/landing-1366.jpg" alt="Home page with the demo buttons" width="340"> | <img src="docs/images/audit-log-1366.jpg" alt="Audit log written as sentences" width="340"> |
 
 ## Stack
 
@@ -189,14 +194,20 @@ cd frontend; npm ci; npm run dev        # http://localhost:3000
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend: unit, integration, property, isolation, migrations | `uv run pytest -m "not concurrency" --cov` | 172 tests, 85.9 % coverage, 100 % on every `domain.py` |
+| Backend: unit, integration, property, isolation, migrations | `uv run pytest -m "not concurrency" --cov` | 213 tests, 86 % coverage, 100 % on every `domain.py` |
 | Backend: races | `uv run pytest -m concurrency` | 5 scenarios, repeated in CI |
-| Web: components and libraries | `npm run test:coverage` | 48 tests |
-| Browser end-to-end (production build, Docker Compose stack) | `npm run e2e` | 10 tests (desktop + mobile) |
+| Web: components and libraries | `npm run test:coverage` | 71 tests |
+| Browser end-to-end (production build, Docker Compose stack) | `npm run e2e` | 47 tests (desktop + mobile), including axe and no-sideways-scroll on every screen at 375 and 1366 px |
+| Production walk (throwaway `e2e-smoke` studio, after each deploy) | `E2E_SMOKE=1 npx playwright test` | 3 roles on desktop and phone; proves the public demo got no new data |
+| Lighthouse, mobile (home, booking, dashboard) | `node scripts/lighthouse.mjs <url>` | Performance ≥ 99, Accessibility 100, Best practices ≥ 96 ([reports](docs/ux/lighthouse/)) |
 | Load | `uv run locust -f load/locustfile.py …` | see below |
 
 Every pull request runs lint, format, strict typing, the suites above, a check that the committed
-OpenAPI contract matches the code, gitleaks, pip-audit and npm audit.
+OpenAPI contract matches the code, gitleaks, pip-audit and npm audit. Every browser test fails on a
+`console.error` or an unexpected 4xx/5xx answer.
+
+v1.1.0 came from a UX audit of the three roles: every finding, its fix, its pull request and
+before/after captures at 375 and 1366 px are in [docs/ux/AUDIT.md](docs/ux/AUDIT.md).
 
 ## Concurrency and load
 
@@ -271,7 +282,10 @@ Resuelve cinco retos:
 4. **Lista de espera confiable:** outbox en PostgreSQL con `SKIP LOCKED`.
 5. **Aislamiento entre estudios:** RLS forzado y un rol sin privilegios.
 
-Cada reto tiene su prueba y su ADR. La [demo](https://aforo-reservas-one.vercel.app) entra con un clic
+Cada reto tiene su prueba y su ADR. La versión 1.1.0 corrige los hallazgos de una auditoría de
+experiencia de usuario ([docs/ux/AUDIT.md](docs/ux/AUDIT.md)): calendario que abre en hoy, tablas
+legibles en el celular, colores con significado, venta en recepción, auditoría en frases y pruebas
+de accesibilidad (axe y Lighthouse) en cada pantalla. La [demo](https://aforo-reservas-one.vercel.app) entra con un clic
 como cliente, coach o dueña. La guía de estudio en español está en
 [docs/STUDY_GUIDE.md](docs/STUDY_GUIDE.md).
 
