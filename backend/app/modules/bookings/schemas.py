@@ -50,6 +50,8 @@ class MyBookingOut(BaseModel):
 class MyBookingsOut(BaseModel):
     upcoming: list[MyBookingOut]
     past: list[MyBookingOut]
+    # More history behind this cursor (GET .../bookings/history).
+    past_next_cursor: str | None = None
 
 
 class SessionPatch(_Strict):

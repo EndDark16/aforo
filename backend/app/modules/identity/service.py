@@ -38,6 +38,8 @@ from app.modules.identity.domain import (
 from app.modules.identity.schemas import (
     AuthSessionOut,
     ChangePasswordIn,
+    ClientCreatedOut,
+    ClientCreateIn,
     CoachCreatedOut,
     CoachCreateIn,
     CoachPatch,
@@ -434,6 +436,8 @@ async def me(db: Database, principal: Principal, *, clock: Clock) -> MeOut:
             blocked_until=member.blocked_until if member.blocked_until and member.blocked_until > now else None,
             credits_available=balance,
             is_demo=member.is_demo,
+            cancel_cutoff_hours=ctx.policies.cancel_cutoff_hours,
+            offer_ttl_minutes=ctx.policies.offer_ttl_minutes,
         )
 
 
@@ -535,3 +539,45 @@ async def reset_password(db: Database, principal: Principal, user_id: uuid.UUID,
             entity_id=user_id,
         )
     return PasswordResetOut(temporary_password=temporary)
+
+
+async def create_client(db: Database, principal: Principal, data: ClientCreateIn, *, clock: Clock) -> ClientCreatedOut:
+    """Staff sign up a client at the front desk, to sell them a package right away (audit I7)."""
+    temporary = generate_temporary_password()
+    async with db.tenant(principal.studio_id) as uow:
+        existing = await repository.get_user_by_email(uow, normalize_email(data.email))
+        if existing is not None:
+            if await studios.get_membership(uow, existing.id) is not None:
+                raise AppError("EMAIL_TAKEN", "This person is already a member of the studio")
+            # An account from another studio joins with the password it already has.
+            user_id = existing.id
+            temp_out = ""
+        else:
+            user = await create_user(
+                uow,
+                email=data.email,
+                password=temporary,
+                full_name=data.full_name,
+                phone=data.phone,
+                must_change_password=True,
+            )
+            user_id = user.id
+            temp_out = temporary
+        await studios.add_member(uow, user_id=user_id, role="client")
+        await audit.record(
+            uow,
+            actor_id=principal.user_id,
+            action="client.created",
+            entity="member",
+            entity_id=user_id,
+            after={
+                "full_name": data.full_name,
+                "email": data.email,
+                "privacy_accepted_at": clock.now().isoformat(),
+                "privacy_confirmed_by": str(principal.user_id),
+            },
+        )
+        profile = await studios.member_profile(uow, user_id, "client")
+        if profile is None:  # pragma: no cover - inserted just above
+            raise not_found("Client")
+        return ClientCreatedOut(client=profile, temporary_password=temp_out)

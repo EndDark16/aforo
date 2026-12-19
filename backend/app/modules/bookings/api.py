@@ -9,12 +9,14 @@ from fastapi.responses import JSONResponse
 
 from app.core.db import UnitOfWork
 from app.core.http import errors, idempotent_response
+from app.core.pagination import Page
 from app.core.tenancy import ClientDep, ClockDep, DbDep, OwnerDep, PrincipalDep, StaffDep
 from app.modules.bookings import service
 from app.modules.bookings.schemas import (
     BookingIn,
     BookingOut,
     CancelOut,
+    MyBookingOut,
     MyBookingsOut,
     RosterOut,
     SessionCancelOut,
@@ -63,6 +65,38 @@ async def create_booking(
 @router.get("/v1/bookings/me", response_model=MyBookingsOut, summary="My upcoming and past bookings")
 async def my_bookings(db: DbDep, clock: ClockDep, principal: ClientDep) -> MyBookingsOut:
     return await service.my_bookings(db, principal, clock)
+
+
+@router.get(
+    "/v1/bookings/me/history",
+    response_model=Page[MyBookingOut],
+    summary="My past and cancelled bookings, most recent class first",
+)
+async def my_history(
+    db: DbDep,
+    clock: ClockDep,
+    principal: ClientDep,
+    cursor: str | None = None,
+    limit: Annotated[int | None, Query(ge=1, le=100)] = None,
+) -> Page[MyBookingOut]:
+    return await service.my_history(db, principal, clock, cursor=cursor, limit=limit)
+
+
+@router.get(
+    "/v1/clients/{client_id}/bookings/history",
+    response_model=Page[MyBookingOut],
+    responses=errors("NOT_FOUND", "FORBIDDEN"),
+    summary="A client's past and cancelled bookings (staff)",
+)
+async def client_history(
+    db: DbDep,
+    clock: ClockDep,
+    principal: StaffDep,
+    client_id: uuid.UUID,
+    cursor: str | None = None,
+    limit: Annotated[int | None, Query(ge=1, le=100)] = None,
+) -> Page[MyBookingOut]:
+    return await service.staff_client_history(db, principal, client_id, clock, cursor=cursor, limit=limit)
 
 
 @router.post(

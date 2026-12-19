@@ -168,7 +168,8 @@ export interface paths {
         /** List Clients */
         get: operations["list_clients_v1_clients_get"];
         put?: never;
-        post?: never;
+        /** Sign up a client at the front desk (staff) */
+        post: operations["create_client_v1_clients_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -475,6 +476,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bookings/me/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My past and cancelled bookings, most recent class first */
+        get: operations["my_history_v1_bookings_me_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{client_id}/bookings/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A client's past and cancelled bookings (staff) */
+        get: operations["client_history_v1_clients__client_id__bookings_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bookings/{booking_id}/cancel": {
         parameters: {
             query?: never;
@@ -743,6 +778,40 @@ export interface paths {
         get: operations["my_inbox_v1_notifications_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/me/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many inbox messages are unread */
+        get: operations["my_unread_v1_notifications_me_unread_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one of my inbox messages as read */
+        post: operations["mark_read_v1_notifications__notification_id__read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1057,6 +1126,36 @@ export interface components {
             /** Active */
             active?: boolean | null;
         };
+        /**
+         * ClientCreateIn
+         * @description A client signed up at the front desk (audit I7).
+         */
+        ClientCreateIn: {
+            /** Full Name */
+            full_name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Privacy Confirmed By Staff
+             * @description Staff confirm the client authorised the processing of their data (Law 1581 of 2012)
+             * @constant
+             */
+            privacy_confirmed_by_staff: true;
+        };
+        /** ClientCreatedOut */
+        ClientCreatedOut: {
+            client: components["schemas"]["MemberOut"];
+            /**
+             * Temporary Password
+             * @description Shown only once; empty when the person already had an Aforo account and keeps its password
+             */
+            temporary_password: string;
+        };
         /** ClientDetailOut */
         ClientDetailOut: {
             client: components["schemas"]["MemberOut"];
@@ -1270,6 +1369,10 @@ export interface components {
             created_at: string;
             /** Expired */
             expired: boolean;
+            /** Package Name */
+            package_name?: string | null;
+            /** Purchased At */
+            purchased_at?: string | null;
         };
         /** MeOut */
         MeOut: {
@@ -1285,6 +1388,16 @@ export interface components {
             credits_available: number;
             /** Is Demo */
             is_demo: boolean;
+            /**
+             * Cancel Cutoff Hours
+             * @default 6
+             */
+            cancel_cutoff_hours: number;
+            /**
+             * Offer Ttl Minutes
+             * @default 30
+             */
+            offer_ttl_minutes: number;
         };
         /** MemberOut */
         MemberOut: {
@@ -1312,6 +1425,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Credits Available */
+            credits_available?: number | null;
+            /** Next Expiry */
+            next_expiry?: string | null;
+            /** Last Visit */
+            last_visit?: string | null;
         };
         /** MonthRevenue */
         MonthRevenue: {
@@ -1365,6 +1484,8 @@ export interface components {
             upcoming: components["schemas"]["MyBookingOut"][];
             /** Past */
             past: components["schemas"]["MyBookingOut"][];
+            /** Past Next Cursor */
+            past_next_cursor?: string | null;
         };
         /** MyWaitlistOut */
         MyWaitlistOut: {
@@ -1432,6 +1553,8 @@ export interface components {
             status: string;
             /** Sent At */
             sent_at: string | null;
+            /** Read At */
+            read_at?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1557,6 +1680,13 @@ export interface components {
         Page_MemberOut_: {
             /** Items */
             items: components["schemas"]["MemberOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[MyBookingOut] */
+        Page_MyBookingOut_: {
+            /** Items */
+            items: components["schemas"]["MyBookingOut"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -2049,6 +2179,11 @@ export interface components {
             capacity?: number | null;
             /** Active */
             active?: boolean | null;
+        };
+        /** UnreadOut */
+        UnreadOut: {
+            /** Unread */
+            unread: number;
         };
         /** UserOut */
         UserOut: {
@@ -2923,6 +3058,102 @@ export interface operations {
                      *       "status": 403,
                      *       "detail": "This session is full",
                      *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    create_client_v1_clients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientCreatedOut"];
+                };
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 403,
+                     *       "detail": "This session is full",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: EMAIL_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 409,
+                     *       "detail": "This session is full",
+                     *       "code": "EMAIL_TAKEN"
                      *     }
                      */
                     "application/problem+json": unknown;
@@ -5016,6 +5247,135 @@ export interface operations {
             };
         };
     };
+    my_history_v1_bookings_me_history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_MyBookingOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    client_history_v1_clients__client_id__bookings_history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_MyBookingOut_"];
+                };
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 403,
+                     *       "detail": "This session is full",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 404,
+                     *       "detail": "This session is full",
+                     *       "code": "NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     cancel_booking_v1_bookings__booking_id__cancel_post: {
         parameters: {
             query?: never;
@@ -6491,6 +6851,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_unread_v1_notifications_me_unread_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadOut"];
+                };
+            };
+        };
+    };
+    mark_read_v1_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 404,
+                     *       "detail": "This session is full",
+                     *       "code": "NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
                 };
             };
         };

@@ -14,7 +14,8 @@ test("the owner sees the dashboard and sells a package", async ({ page }) => {
   await page.getByRole("button", { name: "Vender paquete" }).click();
   await page.getByRole("combobox", { name: "Paquete" }).click();
   await page.getByRole("option", { name: /^4 clases/ }).click();
-  await page.getByRole("button", { name: "Registrar venta" }).click();
+  await page.getByRole("button", { name: "Revisar venta" }).click();
+  await page.getByRole("button", { name: "Confirmar venta" }).click();
   await expect(page.getByText(/Venta registrada: 4 créditos/)).toBeVisible();
 
   await page.getByRole("link", { name: "Ventas" }).first().click();

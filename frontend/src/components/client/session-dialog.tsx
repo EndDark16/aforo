@@ -5,6 +5,7 @@ import { Clock, MapPin, UserRound, Users } from "lucide-react";
 import { useMemo } from "react";
 
 import { StatusBadge } from "@/components/status-badge";
+import { CancelBookingButton } from "@/components/bookings/cancel-booking";
 import { Countdown } from "@/components/client/countdown";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +20,7 @@ import { useAction } from "@/hooks/use-action";
 import { useNow } from "@/hooks/use-now";
 import { ApiError, api, newIdempotencyKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { bookingWindow } from "@/lib/booking";
+import { bookingWindow, cancelDeadline } from "@/lib/booking";
 import { capitalize, formatDay, formatTime } from "@/lib/format";
 import { CLIENT_CHANGES, qk } from "@/lib/queries";
 import type {
@@ -37,7 +38,7 @@ interface Props {
 }
 
 export function SessionDialog({ session, onClose }: Props) {
-  const { timezone } = useAuth();
+  const { timezone, me } = useAuth();
   const now = useNow(15_000);
   // One key per opened dialog: double clicks and retries of the same intent never book twice.
   const bookKey = useMemo(
@@ -150,6 +151,9 @@ export function SessionDialog({ session, onClose }: Props) {
     invalidate: CLIENT_CHANGES,
     onSuccess: onClose,
   });
+
+  const cutoffHours = me?.cancel_cutoff_hours ?? 6;
+  const offerMinutes = me?.offer_ttl_minutes ?? 30;
 
   if (!session) return null;
   const busy = [book, cancel, join, leave, accept, decline].some(
@@ -269,7 +273,21 @@ export function SessionDialog({ session, onClose }: Props) {
           >
             {isLate
               ? "Ya pasó el límite de cancelación: si cancelas, no se devuelve el crédito."
-              : `Puedes cancelar con devolución del crédito hasta el ${formatDay(lateFrom, timezone)} a las ${formatTime(lateFrom, timezone)}.`}
+              : cancelDeadline(booking ?? {}, timezone)}
+          </p>
+        ) : null}
+
+        {!cancelled && !confirmed && !offered && window === "open" ? (
+          <p className="text-sm text-muted-foreground">
+            {session.spots_left > 0
+              ? `Puedes cancelar sin perder el crédito hasta ${cutoffHours} ${cutoffHours === 1 ? "hora" : "horas"} antes de la clase.`
+              : `Si se libera un cupo te avisamos y tendrás ${offerMinutes} minutos para aceptarlo.`}
+          </p>
+        ) : null}
+        {waiting ? (
+          <p className="text-sm text-muted-foreground">
+            Si se libera un cupo te avisamos y tendrás {offerMinutes} minutos
+            para aceptarlo.
           </p>
         ) : null}
 
@@ -277,7 +295,13 @@ export function SessionDialog({ session, onClose }: Props) {
           <Button variant="ghost" onClick={onClose}>
             Cerrar
           </Button>
-          {cancelled ? null : confirmed && session.my_booking_id ? (
+          {cancelled ? null : confirmed && booking ? (
+            <CancelBookingButton
+              booking={booking}
+              busy={busy}
+              onConfirm={() => cancel.mutate(booking.id)}
+            />
+          ) : confirmed && session.my_booking_id ? (
             <Button
               variant={isLate ? "destructive" : "outline"}
               disabled={busy}

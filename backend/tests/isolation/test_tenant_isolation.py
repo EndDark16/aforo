@@ -70,6 +70,7 @@ async def build_world(client: httpx.AsyncClient, db: Database, app: Any) -> Worl
         json={"class_type_id": str(studio.class_type_id), "weekday": 2, "start_time": "07:00"},
     )
     await app.state.dispatcher.drain()
+    inbox = (await client.get("/v1/notifications/me", headers=person.headers)).json()["items"]
     return World(
         studio=studio,
         client=person,
@@ -84,6 +85,7 @@ async def build_world(client: httpx.AsyncClient, db: Database, app: Any) -> Worl
             "booking_id": uuid.UUID(booking["id"]),
             "session_id": sid,
             "entry_id": uuid.UUID(entry["id"]),
+            "notification_id": uuid.UUID(inbox[0]["id"]),
         },
     )
 

@@ -202,7 +202,9 @@ async def test_rule_14_studio_cancel_refunds_and_closes_waitlist(
     assert result.json() == {"session_id": str(sid), "bookings_cancelled": 1, "waitlist_expired": 2}
     assert (await client.get("/v1/me/credits", headers=holder.headers)).json()["available"] == 8
     mine = (await client.get("/v1/bookings/me", headers=holder.headers)).json()
-    assert mine["upcoming"][0]["status"] == "cancelled_by_studio"
+    # A class the studio cancelled moves to the history at once (audit I12).
+    assert mine["upcoming"] == []
+    assert mine["past"][0]["status"] == "cancelled_by_studio"
     again = await client.post(f"/v1/sessions/{sid}/cancel", headers=studio.owner.headers)
     assert again.json()["code"] == "INVALID_STATE_TRANSITION"
     assert await helpers.ledger_balanced(db, studio.id)

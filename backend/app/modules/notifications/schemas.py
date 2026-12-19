@@ -14,4 +14,9 @@ class NotificationOut(BaseModel):
     body_html: str
     status: str
     sent_at: datetime | None
+    read_at: datetime | None = None
     created_at: datetime
+
+
+class UnreadOut(BaseModel):
+    unread: int

@@ -20,12 +20,11 @@ import {
   formatDateTime,
 } from "@/lib/format";
 import { qk } from "@/lib/queries";
-import type { Member, Purchase } from "@/lib/types";
+import type { Purchase } from "@/lib/types";
 
 export default function SalesPage() {
   const { timezone } = useAuth();
   const sales = usePaged<Purchase>(qk.purchases, "/v1/purchases");
-  const clients = usePaged<Member>(qk.clients, "/v1/clients", {}, 100);
 
   return (
     <>
@@ -34,7 +33,6 @@ export default function SalesPage() {
         description="Paquetes vendidos en el estudio."
         actions={
           <SellDialog
-            clients={clients.items}
             trigger={
               <Button>
                 <Plus className="size-4" aria-hidden /> Nueva venta

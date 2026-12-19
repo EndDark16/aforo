@@ -45,16 +45,18 @@ export async function signOut(
   landing: RegExp = /\/ingresar$/,
 ): Promise<void> {
   // The previous route's layout can stay mounted (hidden) for a moment after a client-side
-  // navigation, so only the visible button counts. On phones "Salir" lives in the side menu.
-  // A dialog that is still closing hides the rest of the page from the accessibility tree.
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  const visible = page
+  // navigation, and a closing dialog hides the page, so wait for whichever control this screen
+  // shows: "Salir" in the header, or on phones the menu that holds it.
+  const exit = page
     .getByRole("button", { name: "Salir" })
     .filter({ visible: true });
-  if ((await visible.count()) === 0)
-    await page.getByRole("button", { name: "Abrir menú" }).click();
-  await expect(visible).toHaveCount(1);
-  await visible.click();
+  const menu = page
+    .getByRole("button", { name: "Abrir menú" })
+    .filter({ visible: true });
+  await expect(exit.or(menu).first()).toBeVisible();
+  if (!(await exit.first().isVisible())) await menu.click();
+  await expect(exit).toHaveCount(1);
+  await exit.click();
   await expect(page).toHaveURL(landing);
 }
 
@@ -67,7 +69,8 @@ export async function navTo(page: Page, label: string): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const link = (scope: Locator) =>
     scope
-      .getByRole("link", { name: label, exact: true })
+      // The inbox link may also say how many messages are unread.
+      .getByRole("link", { name: new RegExp(`^${label}(\\W*\\d+ sin leer)?$`) })
       .filter({ visible: true })
       .first();
   const onScreen = link(page.getByRole("navigation"));

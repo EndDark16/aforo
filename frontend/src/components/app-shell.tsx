@@ -33,6 +33,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { useUnread } from "@/hooks/use-unread";
 import { useAuth } from "@/lib/auth";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -144,18 +145,22 @@ interface NavProps {
   items: NavItem[];
   variant?: "side" | "bottom";
   onNavigate?: () => void;
+  /** Unread inbox messages, shown on the Bandeja link. */
+  unread?: number;
 }
 
 function NavList({
   items,
   variant = "side",
   onNavigate,
+  unread = 0,
   pathname,
 }: NavProps & { pathname: string | null }) {
   return (
     <>
       {items.map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
+        const count = href === "/bandeja" ? unread : 0;
         return (
           <Link
             key={href}
@@ -174,11 +179,29 @@ function NavList({
                   )
             }
           >
-            <Icon
-              className={variant === "side" ? "size-4" : "size-5"}
-              aria-hidden
-            />
+            <span className="relative">
+              <Icon
+                className={variant === "side" ? "size-4" : "size-5"}
+                aria-hidden
+              />
+              {count > 0 && variant === "bottom" ? (
+                <span
+                  className="absolute -top-1 -right-1.5 size-2 rounded-full bg-primary"
+                  aria-hidden
+                />
+              ) : null}
+            </span>
             {label}
+            {count > 0 ? (
+              variant === "side" ? (
+                <span className="ml-auto rounded-full bg-primary px-1.5 text-[11px] leading-5 font-semibold text-primary-foreground tabular-nums">
+                  {count}
+                  <span className="sr-only"> sin leer</span>
+                </span>
+              ) : (
+                <span className="sr-only">, {count} sin leer</span>
+              )
+            ) : null}
           </Link>
         );
       })}
@@ -202,6 +225,7 @@ function NavLinks(props: NavProps) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { session, me, role, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const unread = useUnread();
   const items = NAV.filter(
     (item) => role !== null && item.roles.includes(role),
   );
@@ -244,7 +268,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </SheetHeader>
               {rest.length > 0 ? (
                 <nav className="flex flex-col gap-1 px-4" aria-label="Más">
-                  <NavLinks items={rest} onNavigate={close} />
+                  <NavLinks items={rest} onNavigate={close} unread={unread} />
                 </nav>
               ) : null}
               <div
@@ -289,10 +313,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Button variant="ghost" size="icon" asChild>
                 <Link
                   href="/bandeja"
-                  aria-label="Bandeja de correos"
+                  aria-label={
+                    unread > 0
+                      ? `Bandeja de correos, ${unread} sin leer`
+                      : "Bandeja de correos"
+                  }
                   title="Bandeja de correos"
+                  className="relative"
                 >
                   <Mail className="size-4" />
+                  {unread > 0 ? (
+                    <span
+                      className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary"
+                      aria-hidden
+                    />
+                  ) : null}
                 </Link>
               </Button>
             ) : null}
@@ -308,7 +343,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="hidden w-52 shrink-0 flex-col gap-1 lg:flex"
           aria-label="Principal"
         >
-          <NavLinks items={items} />
+          <NavLinks items={items} unread={unread} />
         </nav>
         <main className="min-w-0 flex-1 pb-24 lg:pb-0">{children}</main>
       </div>
@@ -317,7 +352,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
           aria-label="Accesos rápidos"
         >
-          <NavLinks items={bottom} variant="bottom" />
+          <NavLinks items={bottom} variant="bottom" unread={unread} />
         </nav>
       ) : null}
     </div>

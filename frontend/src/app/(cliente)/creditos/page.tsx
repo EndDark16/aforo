@@ -41,6 +41,9 @@ export default function CreditsPage() {
       />
     );
   const lots = credits.data.lots;
+  const isLive = (l: (typeof lots)[number]) => !l.expired && l.remaining > 0;
+  const live = lots.filter(isLive);
+  const previous = lots.filter((l) => !isLive(l));
 
   return (
     <>
@@ -71,33 +74,28 @@ export default function CreditsPage() {
           {lots.length === 0 ? (
             <EmptyState title="Aún no tienes paquetes." />
           ) : null}
-          {lots.map((lot) => (
-            <Card
-              key={lot.id}
-              className={
-                lot.expired || lot.remaining === 0 ? "opacity-60" : undefined
-              }
-            >
-              <CardContent className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-medium">
-                    {lot.remaining} de {lot.granted} créditos
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {lot.expired ? "Venció" : "Vence"} el{" "}
-                    {formatShortDay(lot.expires_at, timezone)}
-                  </p>
-                </div>
-                {lot.expired ? (
-                  <StatusBadge kind="lot" status="expired" />
-                ) : lot.remaining === 0 ? (
-                  <StatusBadge kind="lot" status="used" />
-                ) : (
-                  <StatusBadge kind="lot" status="active" />
-                )}
-              </CardContent>
-            </Card>
+          {live.map((lot) => (
+            <LotCard key={lot.id} lot={lot} timezone={timezone} />
           ))}
+          {live.length === 0 && lots.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No tienes paquetes vigentes. Compra uno en la recepción del
+              estudio.
+            </p>
+          ) : null}
+          {previous.length > 0 ? (
+            // Used up or expired packages wait folded, out of the way (audit I11).
+            <details className="group rounded-xl border p-3">
+              <summary className="cursor-pointer text-sm font-medium">
+                Paquetes anteriores ({previous.length})
+              </summary>
+              <div className="mt-3 space-y-2">
+                {previous.map((lot) => (
+                  <LotCard key={lot.id} lot={lot} timezone={timezone} />
+                ))}
+              </div>
+            </details>
+          ) : null}
         </div>
       </div>
 
@@ -165,5 +163,42 @@ export default function CreditsPage() {
         </Button>
       ) : null}
     </>
+  );
+}
+
+/** One package: its name, when it was bought and until when, and how much of it is left. */
+function LotCard({
+  lot,
+  timezone,
+}: {
+  lot: Credits["lots"][number];
+  timezone: string;
+}) {
+  const over = lot.expired || lot.remaining === 0;
+  return (
+    <Card className={over ? "opacity-70" : undefined} data-testid="credit-lot">
+      <CardContent className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium">{lot.package_name ?? "Créditos"}</p>
+          <p className="text-sm">
+            {lot.remaining} de {lot.granted} disponibles
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {lot.purchased_at
+              ? `Comprado el ${formatShortDay(lot.purchased_at, timezone)} · `
+              : ""}
+            {lot.expired ? "Venció" : "Vence"} el{" "}
+            {formatShortDay(lot.expires_at, timezone)}
+          </p>
+        </div>
+        {lot.expired ? (
+          <StatusBadge kind="lot" status="expired" />
+        ) : lot.remaining === 0 ? (
+          <StatusBadge kind="lot" status="used" />
+        ) : (
+          <StatusBadge kind="lot" status="active" />
+        )}
+      </CardContent>
+    </Card>
   );
 }
