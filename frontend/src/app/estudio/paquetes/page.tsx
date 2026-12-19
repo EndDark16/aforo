@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
+import { StatusBadge } from "@/components/status-badge";
 import { OwnerOnly } from "@/components/staff/owner-only";
 import {
   EmptyState,
@@ -11,7 +12,6 @@ import {
   LoadingRows,
   PageHeader,
 } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -82,7 +82,7 @@ function PackageDialog({ initial }: { initial?: Package }) {
         </DialogHeader>
         <form
           id="package-form"
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (price !== null) save.mutate();
@@ -185,17 +185,16 @@ function Packages() {
       {packages.data.length === 0 ? (
         <EmptyState title="Crea tu primer paquete." />
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {packages.data.map((p) => (
           <Card key={p.id} className={p.active ? undefined : "opacity-60"}>
             <CardContent className="space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <p className="font-semibold">{p.name}</p>
-                {p.active ? (
-                  <Badge>Activo</Badge>
-                ) : (
-                  <Badge variant="outline">Inactivo</Badge>
-                )}
+                <StatusBadge
+                  kind="package"
+                  status={p.active ? "active" : "inactive"}
+                />
               </div>
               <p className="text-2xl font-semibold tabular-nums">
                 {formatCOP(p.price_cop)}

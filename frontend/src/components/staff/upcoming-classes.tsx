@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo } from "react";
 
+import { StatusBadge } from "@/components/status-badge";
 import { LoadingRows } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
@@ -49,7 +49,7 @@ export function UpcomingClasses() {
     s.coach_id !== null && s.coach_id === session?.user.id;
 
   return (
-    <div className="mb-8 grid gap-4 md:grid-cols-2">
+    <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
       {days.map(({ key, label }) => {
         const sessions = (query.data ?? [])
           .filter((s) => localDateKey(s.starts_at, timezone) === key)
@@ -89,7 +89,9 @@ export function UpcomingClasses() {
                             · {s.coach_name ?? "sin coach"}
                           </span>
                         </span>
-                        {mine(s) ? <Badge>Tu clase</Badge> : null}
+                        {mine(s) ? (
+                          <StatusBadge tone="info">Tu clase</StatusBadge>
+                        ) : null}
                         <span className="tabular-nums text-muted-foreground">
                           {s.status === "cancelled"
                             ? "Cancelada"

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { StatusBadge } from "@/components/status-badge";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,42 +30,48 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function statusBadge(session: ClassSession, staff: boolean, now: number) {
   if (session.status === "cancelled")
-    return <Badge variant="destructive">Cancelada</Badge>;
+    return <StatusBadge kind="session" status="cancelled" />;
   if (session.status === "completed")
-    return <Badge variant="secondary">Terminada</Badge>;
+    return <StatusBadge kind="session" status="completed" />;
   if (!staff) {
     if (session.my_booking_status === "confirmed")
-      return <Badge>Reservada</Badge>;
+      return <StatusBadge kind="session" status="booked" />;
     if (session.my_waitlist_status === "offered")
-      return <Badge className="animate-pulse">Cupo para ti</Badge>;
+      return (
+        <StatusBadge
+          kind="waitlist"
+          status="offered"
+          className="motion-safe:animate-pulse"
+        />
+      );
     if (session.my_waitlist_status === "waiting")
       return (
-        <Badge variant="secondary">
+        <StatusBadge kind="waitlist" status="waiting">
           En espera #{session.my_waitlist_position}
-        </Badge>
+        </StatusBadge>
       );
     const window = bookingWindow(session, now);
-    if (window === "closed") return <Badge variant="secondary">Cerrada</Badge>;
+    if (window === "closed")
+      return <StatusBadge kind="session" status="closed" />;
     if (window === "not_yet")
-      return <Badge variant="outline">Aún no abre</Badge>;
+      return <StatusBadge kind="session" status="not_yet" />;
   }
   if (session.spots_left === 0) {
     return (
-      <Badge variant="outline">
+      <StatusBadge kind="session" status="full">
         Llena
         {session.waitlist_count ? ` · ${session.waitlist_count} en espera` : ""}
-      </Badge>
+      </StatusBadge>
     );
   }
-  return (
-    <Badge
-      variant="outline"
-      className={cn(session.spots_left <= 2 && "border-primary text-primary")}
-    >
-      {staff
-        ? `${session.booked_count}/${session.capacity}`
-        : `${session.spots_left} de ${session.capacity} cupos`}
-    </Badge>
+  const label = staff
+    ? `${session.booked_count}/${session.capacity}`
+    : `${session.spots_left} de ${session.capacity} cupos`;
+  // A count, not a state: plain outline, amber when only a couple of spots are left.
+  return session.spots_left <= 2 ? (
+    <StatusBadge tone="warning">{label}</StatusBadge>
+  ) : (
+    <Badge variant="outline">{label}</Badge>
   );
 }
 
@@ -330,7 +337,7 @@ function DayClasses({
     new Date(s.ends_at).getTime() < now || s.status === "cancelled";
   if (!today) {
     return (
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {sessions.map((s) => card(s, isOver(s)))}
       </ul>
     );
@@ -339,7 +346,7 @@ function DayClasses({
   return (
     <div className="space-y-2">
       {ahead.length > 0 ? (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {ahead.map((s) => card(s, false))}
         </ul>
       ) : (
@@ -360,7 +367,7 @@ function DayClasses({
               : `Ver clases anteriores (${earlier.length})`}
           </button>
           {showEarlier ? (
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {earlier.map((s) => card(s, true))}
             </ul>
           ) : null}

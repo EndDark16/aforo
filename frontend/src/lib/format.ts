@@ -71,15 +71,6 @@ export function minutesUntil(iso: string, now: Date = new Date()): number {
   );
 }
 
-export const BOOKING_STATUS: Record<string, string> = {
-  confirmed: "Confirmada",
-  cancelled: "Cancelada",
-  cancelled_late: "Cancelación tardía",
-  cancelled_by_studio: "Cancelada por el estudio",
-  attended: "Asistió",
-  no_show: "No asistió",
-};
-
 export const LEDGER_REASON: Record<string, string> = {
   purchase: "Compra",
   booking: "Reserva",

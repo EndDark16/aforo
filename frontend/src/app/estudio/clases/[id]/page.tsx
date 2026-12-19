@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,12 +33,7 @@ import { useAction } from "@/hooks/use-action";
 import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import {
-  BOOKING_STATUS,
-  capitalize,
-  formatDay,
-  formatTime,
-} from "@/lib/format";
+import { capitalize, formatDay, formatTime } from "@/lib/format";
 import { qk } from "@/lib/queries";
 import type {
   AttendanceResult,
@@ -169,15 +165,7 @@ export default function RosterPage() {
         description={`${capitalize(formatDay(s.starts_at, timezone))} · ${formatTime(s.starts_at, timezone)} – ${formatTime(s.ends_at, timezone)}${s.coach_name ? ` · ${s.coach_name}` : ""}`}
         actions={
           <div className="flex items-center gap-2">
-            <Badge
-              variant={s.status === "cancelled" ? "destructive" : "secondary"}
-            >
-              {s.status === "scheduled"
-                ? "Programada"
-                : s.status === "cancelled"
-                  ? "Cancelada"
-                  : "Terminada"}
-            </Badge>
+            <StatusBadge kind="session" status={s.status} />
             <Badge variant="outline">
               {s.booked_count}/{s.capacity} cupos
             </Badge>
@@ -185,7 +173,7 @@ export default function RosterPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle>Asistencia</CardTitle>
@@ -274,9 +262,7 @@ export default function RosterPage() {
                   {others.map((b) => (
                     <li key={b.id} className="flex justify-between">
                       <span>{b.client_name}</span>
-                      <span className="text-muted-foreground">
-                        {BOOKING_STATUS[b.status] ?? b.status}
-                      </span>
+                      <StatusBadge kind="booking" status={b.status} />
                     </li>
                   ))}
                 </ul>
@@ -302,7 +288,8 @@ export default function RosterPage() {
                       key={w.id}
                       className={cn(
                         "flex justify-between gap-2",
-                        w.status === "offered" && "font-medium text-primary",
+                        w.status === "offered" &&
+                          "font-medium text-amber-900 dark:text-amber-200",
                       )}
                     >
                       <span>

@@ -14,8 +14,8 @@ v1.0.0 is published and running in production.
 | --- | --- | --- | --- |
 | 1 | C2: E2E isolated in `e2e-smoke` | Done | #34 |
 | 2 | C1: calendar opens on today | Done | #36 |
-| 3 | C3: realistic six-month seed | In review | — |
-| 4 | C4, C5: StatusBadge, mobile card tables | Pending | — |
+| 3 | C3: realistic six-month seed | Done | #37 |
+| 4 | C4, C5: StatusBadge, mobile card tables | In review | — |
 | 5 | I1–I6 | Pending | — |
 | 6 | I7–I12 | Pending | — |
 | 7 | I13–I17 | Pending | — |
@@ -48,6 +48,17 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   Members, users and audit rows carry the simulated dates, through a clock-aware database view the
   seed uses. Three new clients bought a package and barely came, so their credits expire this week.
   One regular keeps missing evening classes and ends up blocked.
+- **C4.** One `StatusBadge` (`src/components/status-badge.tsx`) holds every state with its label
+  and tone: green for what went well or is in force, amber for what needs attention soon, gray for
+  what is over, red for problems, plus a blue `info` for neutral facts such as "Programada" or "Tu
+  clase". All pairs meet AA contrast. The brand red is now used only for primary actions and links:
+  offers and "few spots left" turned amber.
+- **C5.** `ResponsiveTable` renders a table from 640 px up and a list of cards below. It renders one
+  of the two (a media-query hook), never both hidden by CSS, so text appears once for screen readers
+  and tests. The overflow test walks every route of the three roles at 375 and 1366 px. It fails if
+  the page or any inner area scrolls sideways, because a table inside an `overflow-x-auto` box is cut
+  just the same. That check found the heat map and the expiring-credits table on the owner panel;
+  both now fit. Auth, privacy and error pages gained a `<main>` landmark and an `<h1>`.
 
 ## Releases
 | Version | Status | Content |

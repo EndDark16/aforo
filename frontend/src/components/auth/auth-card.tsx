@@ -6,7 +6,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 
 export function AuthCard({
@@ -21,11 +20,17 @@ export function AuthCard({
   footer?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-secondary/40 px-4 py-10">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-secondary/40 px-4 py-10">
       <Brand />
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-xl">{title}</CardTitle>
+          {/* The card title is the page's only heading. */}
+          <h1
+            data-slot="card-title"
+            className="font-heading text-xl leading-snug font-medium"
+          >
+            {title}
+          </h1>
           {description ? (
             <CardDescription>{description}</CardDescription>
           ) : null}
@@ -37,6 +42,6 @@ export function AuthCard({
           {footer}
         </div>
       ) : null}
-    </div>
+    </main>
   );
 }

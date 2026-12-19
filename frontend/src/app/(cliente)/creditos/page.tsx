@@ -8,17 +8,10 @@ import {
   LoadingRows,
   PageHeader,
 } from "@/components/states";
-import { Badge } from "@/components/ui/badge";
+import { ResponsiveTable } from "@/components/responsive-table";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { usePaged } from "@/hooks/use-paged";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -55,7 +48,7 @@ export default function CreditsPage() {
         title="Mis créditos"
         description="Se usa primero el paquete que vence antes."
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="sm:col-span-1">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -96,11 +89,11 @@ export default function CreditsPage() {
                   </p>
                 </div>
                 {lot.expired ? (
-                  <Badge variant="secondary">Vencido</Badge>
+                  <StatusBadge kind="lot" status="expired" />
                 ) : lot.remaining === 0 ? (
-                  <Badge variant="secondary">Usado</Badge>
+                  <StatusBadge kind="lot" status="used" />
                 ) : (
-                  <Badge>Activo</Badge>
+                  <StatusBadge kind="lot" status="active" />
                 )}
               </CardContent>
             </Card>
@@ -118,39 +111,47 @@ export default function CreditsPage() {
         <EmptyState title="Sin movimientos todavía." />
       ) : (
         <div className="rounded-xl border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Movimiento</TableHead>
-                <TableHead className="text-right">Créditos</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ledger.items.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell className="whitespace-nowrap">
-                    {capitalize(formatDateTime(e.created_at, timezone))}
-                  </TableCell>
-                  <TableCell>
+          <ResponsiveTable
+            label="Movimientos de créditos"
+            rows={ledger.items}
+            rowKey={(e) => e.id}
+            columns={[
+              {
+                header: "Fecha",
+                className: "whitespace-nowrap",
+                card: "meta",
+                cell: (e) => capitalize(formatDateTime(e.created_at, timezone)),
+              },
+              {
+                header: "Movimiento",
+                card: "title",
+                cell: (e) => (
+                  <>
                     {LEDGER_REASON[e.reason] ?? e.reason}
                     {e.class_name && e.session_starts_at ? (
-                      <span className="text-muted-foreground">
+                      <span className="font-normal text-muted-foreground">
                         {" "}
                         · {e.class_name}{" "}
                         {formatShortDay(e.session_starts_at, timezone)}
                       </span>
                     ) : null}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right font-medium tabular-nums ${e.delta > 0 ? "text-emerald-700" : e.delta < 0 ? "text-destructive" : ""}`}
+                  </>
+                ),
+              },
+              {
+                header: "Créditos",
+                className: "text-right",
+                card: "value",
+                cell: (e) => (
+                  <span
+                    className={`font-medium tabular-nums ${e.delta > 0 ? "text-emerald-700" : e.delta < 0 ? "text-destructive" : ""}`}
                   >
                     {e.delta > 0 ? `+${e.delta}` : e.delta}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </span>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
       {ledger.hasNextPage ? (
