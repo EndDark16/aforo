@@ -125,6 +125,7 @@ export async function registerClient(
   request: APIRequestContext,
   fx: Fixture,
   name: string,
+  phone?: string,
 ): Promise<Actor> {
   const email = `${unique("client")}@example.com`;
   return actorFrom(
@@ -133,6 +134,7 @@ export async function registerClient(
         studio_slug: fx.slug,
         full_name: name,
         email,
+        phone,
         password: PASSWORD,
         accept_privacy: true,
       },

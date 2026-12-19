@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   capitalize,
+  formatPhone,
   dayStart,
   formatCOP,
   formatDateTime,
@@ -76,5 +77,25 @@ describe("dates in the studio time zone", () => {
   it("capitalizes the first letter only", () => {
     expect(capitalize("jueves 17")).toBe("Jueves 17");
     expect(capitalize("")).toBe("");
+  });
+});
+
+describe("formatPhone", () => {
+  it("groups a Colombian mobile and dials it with the country code", () => {
+    expect(formatPhone("3100000016")).toEqual({
+      label: "310 000 0016",
+      href: "tel:+573100000016",
+    });
+    expect(formatPhone("+57 310 000 0016")).toEqual({
+      label: "310 000 0016",
+      href: "tel:+573100000016",
+    });
+  });
+
+  it("leaves other numbers as typed", () => {
+    expect(formatPhone(" +1 (555) 010-2030 ")).toEqual({
+      label: "+1 (555) 010-2030",
+      href: "tel:+15550102030",
+    });
   });
 });
