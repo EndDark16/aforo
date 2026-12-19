@@ -218,7 +218,14 @@ describe("SessionDialog", () => {
 
   it("warns that a late cancellation keeps the credit", async () => {
     apiMock.mockResolvedValue({
-      upcoming: [{ id: "b-1", late_cancel_from: "2026-12-17T05:00:00Z" }],
+      upcoming: [
+        {
+          id: "b-1",
+          class_name: "Yoga",
+          starts_at: "2026-12-17T11:00:00Z",
+          late_cancel_from: "2026-12-17T05:00:00Z",
+        },
+      ],
       waitlist: [],
       past: [],
     });
