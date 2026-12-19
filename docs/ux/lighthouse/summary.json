@@ -1,0 +1,27 @@
+{
+  "thresholds": {
+    "accessibility": 95,
+    "best-practices": 95,
+    "performance": 85
+  },
+  "results": [
+    {
+      "page": "inicio",
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 96
+    },
+    {
+      "page": "reservar",
+      "performance": 99,
+      "accessibility": 100,
+      "best-practices": 100
+    },
+    {
+      "page": "panel",
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 100
+    }
+  ]
+}
