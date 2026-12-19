@@ -4,12 +4,17 @@ import { useParams } from "next/navigation";
 
 import { AuthCard } from "@/components/auth/auth-card";
 import { LoginForm } from "@/components/auth/login-form";
+import { StudioGate } from "@/components/auth/studio-gate";
 
 export default function StudioLoginPage() {
   const { slug } = useParams<{ slug: string }>();
   return (
-    <AuthCard title="Ingresar" description={`Estudio: ${slug}`}>
-      <LoginForm slug={slug} />
-    </AuthCard>
+    <StudioGate slug={slug}>
+      {(studio) => (
+        <AuthCard title={`Ingresar a ${studio.name}`}>
+          <LoginForm slug={studio.slug} />
+        </AuthCard>
+      )}
+    </StudioGate>
   );
 }

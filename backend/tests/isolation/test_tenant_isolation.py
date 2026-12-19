@@ -77,6 +77,7 @@ async def build_world(client: httpx.AsyncClient, db: Database, app: Any) -> Worl
         ids={
             "coach_id": coach.user_id,
             "client_id": person.user_id,
+            "user_id": person.user_id,
             "type_id": studio.class_type_id or uuid.uuid4(),
             "template_id": uuid.UUID(tpl.json()["id"]),
             "package_id": studio.package_ids[0],
@@ -131,11 +132,13 @@ async def test_rule_11_writes_into_another_studio_are_rejected(db: Database, wor
 
 
 def _routes(app: Any) -> list[tuple[str, str]]:
+    # /v1/public/* answers anyone about any studio on purpose (only its name and link):
+    # tests/integration/test_public_studios.py covers what it may say.
     return [
         (method.upper(), path)
         for path, ops in app.openapi()["paths"].items()
         for method in ops
-        if path.startswith("/v1/")
+        if path.startswith("/v1/") and not path.startswith("/v1/public/")
     ]
 
 

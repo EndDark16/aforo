@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
 import { AuthCard } from "@/components/auth/auth-card";
+import { StudioGate } from "@/components/auth/studio-gate";
 import { Field } from "@/components/auth/fields";
 import { PrivacyCheck } from "@/components/auth/privacy-check";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -22,6 +23,14 @@ type Parsed = z.output<typeof registerClientSchema>;
 
 export default function ClientRegisterPage() {
   const { slug } = useParams<{ slug: string }>();
+  return (
+    <StudioGate slug={slug}>
+      {(studio) => <RegisterForm slug={studio.slug} name={studio.name} />}
+    </StudioGate>
+  );
+}
+
+function RegisterForm({ slug, name }: { slug: string; name: string }) {
   const { signIn } = useAuth();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +66,7 @@ export default function ClientRegisterPage() {
   return (
     <AuthCard
       title="Crea tu cuenta"
-      description={`Para reservar clases en ${slug}.`}
+      description={`Para reservar clases en ${name}.`}
       footer={
         <>
           ¿Ya tienes cuenta?{" "}

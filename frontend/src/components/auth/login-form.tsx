@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -15,8 +15,8 @@ import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 import {
   type KnownStudio,
-  lastStudio,
   rememberStudio,
+  useLastStudio,
 } from "@/lib/last-studio";
 import { loginSchema } from "@/lib/schemas";
 import type { AuthSession, Role } from "@/lib/types";
@@ -27,30 +27,23 @@ export function LoginForm({ slug }: { slug?: string }) {
   const { signIn } = useAuth();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [studio, setStudio] = useState<KnownStudio | null>(null);
+  // undefined: the person has not picked yet, so offer the studio this browser used last time.
+  const [picked, setPicked] = useState<KnownStudio | null | undefined>();
+  const remembered = useLastStudio();
+  const studio = picked === undefined ? remembered : picked;
   const form = useForm<Values>({
     resolver: zodResolver(loginSchema),
     defaultValues: { studio_slug: slug ?? "", email: "", password: "" },
   });
 
-  // Offer the studio this browser signed in to last time (read after mount: it lives in storage).
-  useEffect(() => {
-    if (slug) return;
-    const known = lastStudio();
-    if (known) {
-      setStudio(known);
-      form.setValue("studio_slug", known.slug);
-    }
-  }, [slug, form]);
-
   const pick = (next: KnownStudio | null) => {
-    setStudio(next);
-    form.setValue("studio_slug", next?.slug ?? "", {
+    setPicked(next);
+    form.setValue("studio_slug", slug ?? next?.slug ?? "", {
       shouldValidate: form.formState.isSubmitted,
     });
   };
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const submit = form.handleSubmit(async (values) => {
     setError(null);
     try {
       const session = await api<AuthSession>("/v1/auth/login", {
@@ -67,6 +60,11 @@ export function LoginForm({ slug }: { slug?: string }) {
       setError(err instanceof Error ? err.message : "No se pudo ingresar.");
     }
   });
+
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    form.setValue("studio_slug", slug ?? studio?.slug ?? "");
+    return submit(event);
+  };
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>

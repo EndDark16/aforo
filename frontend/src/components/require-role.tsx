@@ -23,19 +23,21 @@ export function RequireRole({
   /** Hold the content until the role is confirmed, for pages whose queries other roles may not run. */
   waitForRole?: boolean;
 }) {
-  const { status, role, session } = useAuth();
+  const { status, role, session, leftFrom } = useAuth();
   const router = useRouter();
   const allowed =
     status === "authenticated" && role !== null && roles.includes(role);
   const mustChange = session?.must_change_password ?? false;
 
   useEffect(() => {
-    if (status === "anonymous") router.replace("/ingresar");
-    else if (status === "authenticated" && mustChange)
+    if (status === "anonymous") {
+      // Signing out already chose where to go; this page is only on its way out.
+      if (leftFrom !== window.location.pathname) router.replace("/ingresar");
+    } else if (status === "authenticated" && mustChange)
       router.replace("/cambiar-clave");
     else if (status === "authenticated" && !allowed)
       router.replace(homeFor(role));
-  }, [status, allowed, mustChange, role, router]);
+  }, [status, allowed, mustChange, role, router, leftFrom]);
 
   if ((status === "loading" && !waitForRole) || (allowed && !mustChange))
     return <>{children}</>;

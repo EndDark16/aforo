@@ -26,6 +26,8 @@ interface AuthContextValue {
   refreshMe: () => Promise<void>;
   signIn: (session: AuthSession) => Promise<void>;
   signOut: () => Promise<void>;
+  /** The page someone just signed out from: guards there must not send them to the sign-in page. */
+  leftFrom: string | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -38,10 +40,19 @@ export function homeFor(role: Role | null, mustChangePassword = false): string {
   return "/";
 }
 
+/**
+ * Where signing out lands (audit I3): a demo visitor goes back to the home page and its demo
+ * buttons; a real account goes to the sign-in page, which offers the same studio again.
+ */
+export function afterSignOut(isDemo: boolean): string {
+  return isDemo ? "/" : "/ingresar";
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [session, setSessionState] = useState<AuthSession | null>(null);
   const [me, setMe] = useState<Me | null>(null);
+  const [leftFrom, setLeftFrom] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const router = useRouter();
 
@@ -78,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (next: AuthSession) => {
       queryClient.clear();
+      setLeftFrom(null);
       setSession(next);
       await loadMe();
       setStatus("authenticated");
@@ -86,14 +98,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const destination = afterSignOut(me?.is_demo ?? false);
     try {
       await api<null>("/v1/auth/logout", { method: "POST", auth: false });
     } finally {
+      setLeftFrom(window.location.pathname);
       setSession(null);
       queryClient.clear();
-      router.push("/");
+      router.replace(destination);
     }
-  }, [queryClient, router]);
+  }, [me, queryClient, router]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -105,8 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshMe: loadMe,
       signIn,
       signOut,
+      leftFrom,
     }),
-    [status, session, me, loadMe, signIn, signOut],
+    [status, session, me, loadMe, signIn, signOut, leftFrom],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
