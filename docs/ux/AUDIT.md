@@ -45,6 +45,14 @@ the captures before and after, at 375 px (phone) and 1366 px (laptop).
 | Console and HTTP errors | `e2e/fixtures.ts`: every Playwright test fails on a `console.error`, a page error or an unexpected 4xx/5xx | All specs use it |
 | Production walk | `e2e/smoke/` in the `e2e-smoke` studio after each deploy; the teardown proves the demo stayed clean | Passes |
 
+After v1.1.0 the axe gate caught, in CI at an hour when the demo had late bookings, the red
+"Cancelar sin devolución" button below 4.5:1 on its own tint, and its capture showed the row
+squeezing the class date on phones. Fixed in [#46](https://github.com/EndDark16/aforo/pull/46):
+`--destructive` is Tailwind red-700 and the row wraps the button under the class
+([antes](screenshots/before/375/cliente-cancelacion-tarde.jpg) ·
+[después](screenshots/after/375/cliente-cancelacion-tarde.jpg)). A test with a 72-hour cutoff now
+renders that state at any hour.
+
 ## Every screen
 
 | Screen | 375 px | 1366 px |

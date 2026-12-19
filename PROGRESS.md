@@ -167,6 +167,11 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
 - **Version.** All v1.1.0 commits are `fix:`/`test:`/`docs:`, so release-please proposed 1.0.1; the
   README PR carries `Release-As: 1.1.0` in its squash body, as the mission asks for v1.1.0.
 
+- **Late-cancel button (after v1.1.0).** The axe gate only sees a late booking when the demo has
+  one at the hour CI runs; PR #45's run hit it. `--destructive` moved to red-700 (5.3:1 on its 10 %
+  tint) and the booking row's text column got `basis-40` so the button wraps on phones. The new
+  test uses a 72-hour cutoff so the state exists whatever the hour; it failed before both fixes.
+
 ## Releases
 | Version | Status | Content |
 | --- | --- | --- |

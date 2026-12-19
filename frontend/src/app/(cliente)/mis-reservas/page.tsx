@@ -55,7 +55,7 @@ function BookingRow({
           style={{ backgroundColor: booking.color }}
           aria-hidden
         />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <p className="font-medium">{booking.class_name}</p>
           <p className="text-sm text-muted-foreground">
             {capitalize(formatDateTime(booking.starts_at, timezone))}
