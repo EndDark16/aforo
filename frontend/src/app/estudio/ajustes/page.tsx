@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { OwnerOnly } from "@/components/staff/owner-only";
@@ -26,14 +26,23 @@ import type { Policies, Studio } from "@/lib/types";
 
 type NumericPolicy = Exclude<keyof Policies, "block_enabled">;
 
-const FIELDS: {
+interface Field {
   key: NumericPolicy;
   label: string;
   unit: string;
   min: number;
   max: number;
   help: string;
-}[] = [
+}
+
+// The three that only matter while automatic blocking is on, shown under its switch (audit I16).
+const BLOCK_KEYS: NumericPolicy[] = [
+  "no_show_limit",
+  "no_show_window_days",
+  "block_days",
+];
+
+const FIELDS: Field[] = [
   {
     key: "booking_opens_days",
     label: "Abrir reservas",
@@ -55,7 +64,7 @@ const FIELDS: {
     label: "Límite para cancelar con devolución",
     unit: "horas antes",
     min: 0,
-    max: 168,
+    max: 72,
     help: "Después de este límite la cancelación es tardía y no devuelve el crédito.",
   },
   {
@@ -113,10 +122,78 @@ function Settings() {
   return <SettingsForm key={studio.dataUpdatedAt} studio={studio.data} />;
 }
 
+function PolicyInput({
+  field,
+  value,
+  disabled,
+  onChange,
+}: {
+  field: Field;
+  value: number | undefined;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={field.key}>{field.label}</Label>
+      <div className="flex items-center gap-2">
+        <Input
+          id={field.key}
+          type="number"
+          className="w-28"
+          min={field.min}
+          max={field.max}
+          required
+          disabled={disabled}
+          value={value ?? ""}
+          onChange={(e) => onChange(Number(e.target.value))}
+        />
+        <span className="text-sm text-muted-foreground">{field.unit}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">{field.help}</p>
+    </div>
+  );
+}
+
+const sameValues = (a: object, b: object) =>
+  JSON.stringify(Object.entries(a).sort()) ===
+  JSON.stringify(Object.entries(b).sort());
+
+/**
+ * Leaving with unsaved changes asks first: closing or reloading the tab through the browser's own
+ * prompt, and links inside the app through a confirmation (audit I16).
+ */
+function useLeaveGuard(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const onUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank") return;
+      if (
+        !window.confirm("Tienes cambios sin guardar. ¿Salir sin guardarlos?")
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
+}
+
 function SettingsForm({ studio }: { studio: Studio }) {
   const { refreshMe } = useAuth();
   const [name, setName] = useState(studio.name);
   const [policies, setPolicies] = useState<Partial<Policies>>(studio.policies);
+  const dirty = name !== studio.name || !sameValues(policies, studio.policies);
+  useLeaveGuard(dirty);
 
   const save = useAction({
     run: () =>
@@ -128,6 +205,13 @@ function SettingsForm({ studio }: { studio: Studio }) {
     invalidate: [qk.studio],
     onSuccess: () => void refreshMe(),
   });
+  const discard = () => {
+    setName(studio.name);
+    setPolicies(studio.policies);
+  };
+  const set = (key: NumericPolicy) => (value: number) =>
+    setPolicies({ ...policies, [key]: value });
+  const blocking = policies.block_enabled ?? true;
 
   const link =
     typeof window === "undefined"
@@ -136,19 +220,13 @@ function SettingsForm({ studio }: { studio: Studio }) {
 
   return (
     <form
+      className={dirty ? "pb-20" : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
     >
-      <PageHeader
-        title="Ajustes"
-        actions={
-          <Button type="submit" disabled={save.isPending}>
-            Guardar cambios
-          </Button>
-        }
-      />
+      <PageHeader title="Ajustes" />
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -195,46 +273,73 @@ function SettingsForm({ studio }: { studio: Studio }) {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {FIELDS.map((f) => (
-              <div key={f.key} className="space-y-1.5">
-                <Label htmlFor={f.key}>{f.label}</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id={f.key}
-                    type="number"
-                    className="w-28"
-                    min={f.min}
-                    max={f.max}
-                    required
-                    value={policies[f.key] ?? ""}
-                    onChange={(e) =>
-                      setPolicies({
-                        ...policies,
-                        [f.key]: Number(e.target.value),
-                      })
-                    }
-                  />
-                  <span className="text-sm text-muted-foreground">
-                    {f.unit}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">{f.help}</p>
-              </div>
+            {FIELDS.filter((f) => !BLOCK_KEYS.includes(f.key)).map((f) => (
+              <PolicyInput
+                key={f.key}
+                field={f}
+                value={policies[f.key]}
+                onChange={set(f.key)}
+              />
             ))}
-            <label className="flex items-center gap-3 sm:col-span-2">
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Inasistencias</CardTitle>
+            <CardDescription>
+              Quien falta varias veces sin cancelar puede quedar sin reservar
+              unos días.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <label className="flex items-center gap-3">
               <Switch
-                checked={policies.block_enabled ?? true}
+                checked={blocking}
                 onCheckedChange={(v) =>
                   setPolicies({ ...policies, block_enabled: v })
                 }
               />
-              <span className="text-sm">
+              <span className="text-sm font-medium">
                 Bloquear automáticamente por inasistencias
               </span>
             </label>
+            <fieldset
+              disabled={!blocking}
+              aria-label="Reglas del bloqueo"
+              className="grid grid-cols-1 gap-5 disabled:opacity-60 sm:grid-cols-2"
+            >
+              {FIELDS.filter((f) => BLOCK_KEYS.includes(f.key)).map((f) => (
+                <PolicyInput
+                  key={f.key}
+                  field={f}
+                  value={policies[f.key]}
+                  disabled={!blocking}
+                  onChange={set(f.key)}
+                />
+              ))}
+            </fieldset>
           </CardContent>
         </Card>
       </div>
+      {dirty ? (
+        <div
+          role="region"
+          aria-label="Cambios sin guardar"
+          className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 px-4 lg:bottom-4 lg:left-auto lg:right-8"
+        >
+          <div className="mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-xl border bg-card p-3 shadow-lg">
+            <p className="min-w-0 flex-1 text-sm font-medium">
+              Tienes cambios sin guardar
+            </p>
+            <Button type="button" variant="outline" onClick={discard}>
+              Descartar
+            </Button>
+            <Button type="submit" disabled={save.isPending}>
+              {save.isPending ? "Guardando…" : "Guardar"}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }
