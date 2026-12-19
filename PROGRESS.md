@@ -18,7 +18,7 @@ v1.0.0 is published and running in production.
 | 4 | C4, C5: StatusBadge, mobile card tables | Done | #38 |
 | 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | Done | #39 |
 | 6 | I7–I12: front-desk sale, client file, cancellation deadlines, offers and unread inbox, packages, history | In review | #40 |
-| 7 | I13–I17 | Pending | — |
+| 7 | I13–I17: dashboard, schedule, audit, settings, packages | In review | — |
 | 8 | P1–P7 | Pending | — |
 | 9 | Quality gates (axe, overflow, Lighthouse, console, screenshots) | Pending | — |
 
@@ -107,6 +107,27 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   first, paged with "Ver más" (`/v1/bookings/me/history`, `/v1/clients/{id}/bookings/history`), each
   with its note ("Cancelada a tiempo · crédito devuelto", "Cancelada tarde · sin devolución",
   "Cancelada por el estudio · crédito devuelto").
+- **I13.** Six figures in rows of three (two on phones). Revenue and occupancy compare month to date
+  with the same stretch of the previous month (`revenue_prev_month_cop`, `occupancy_month`,
+  `occupancy_prev_month` in the summary). "Clases hoy" and "Clientes con créditos" link to their
+  pages. The revenue axis reads "$3 M"; heat-map cells cap their tint so the dark figures stay
+  readable.
+- **I14.** The page lives at `/estudio/horario`; `/estudio/catalogo` redirects there (308). Times
+  read "6:30 p. m.", names wrap, capacity says "12 cupos", every weekday shows and empty ones say "Sin
+  clases". Switches are green when on. The button asks the API with `dry_run: true` and says
+  "Generar 120 clases" (or "Todo está publicado").
+- **I15.** The API writes each audit row as a sentence (`summary`), resolving the client, class and
+  time in the same query. The raw data sits behind "Ver datos técnicos". Filters: `kind` (reservas,
+  ventas, horario…) and `person_id`, which matches who acted or whom it concerned; the people list
+  comes from `/v1/audit/people`.
+- **I16.** "Bloquear automáticamente por inasistencias" heads its own card and disables its three
+  fields when off. Any change shows a fixed "Tienes cambios sin guardar · Descartar · Guardar" bar;
+  leaving through a link asks first and closing the tab uses the browser prompt. The cut-off input now
+  stops at 72 hours, like the API.
+- **I17.** Packages keep only the "A la venta" switch; an off package is shaded and says "No
+  disponible a la venta".
+- **CI.** The studio purge locks the studio's outbox events first (migration 0005), so a dispatcher
+  batch still writing notifications no longer makes the smoke wipe fail.
 
 ## Releases
 | Version | Status | Content |
