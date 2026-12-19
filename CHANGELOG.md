@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/EndDark16/aforo/compare/v1.1.0...v1.1.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **web:** late-cancel button reaches AA contrast and wraps under the class on phones ([#46](https://github.com/EndDark16/aforo/issues/46)) ([11aec44](https://github.com/EndDark16/aforo/commit/11aec44fb09fed729d88590f72837d7e1b970871))
+
 ## [1.1.0](https://github.com/EndDark16/aforo/compare/v1.0.0...v1.1.0) (2026-12-19)
 
 
