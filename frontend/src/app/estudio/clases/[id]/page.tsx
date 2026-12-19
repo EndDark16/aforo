@@ -33,7 +33,7 @@ import { useAction } from "@/hooks/use-action";
 import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { capitalize, formatDay, formatTime } from "@/lib/format";
+import { capitalize, formatDay, formatPhone, formatTime } from "@/lib/format";
 import { qk } from "@/lib/queries";
 import type {
   AttendanceResult,
@@ -107,11 +107,17 @@ export default function RosterPage() {
   const now = useNow();
 
   const invalidate = [qk.session(id), qk.roster(id), qk.sessions];
+  // Everyone with a confirmed seat counts as there until staff mark who missed (audit I6).
+  const effective = (b: Roster["bookings"][number]): Mark =>
+    marks[b.id] ?? (b.status === "no_show" ? "no_show" : "attended");
+  const toSave = (roster.data?.bookings ?? []).filter(
+    (b) => MARKABLE.has(b.status) && effective(b) !== b.status,
+  );
   const save = useAction({
     run: () =>
       api<AttendanceResult>(`/v1/sessions/${id}/attendance`, {
         method: "POST",
-        body: marks,
+        body: Object.fromEntries(toSave.map((b) => [b.id, effective(b)])),
       }),
     success: (r) =>
       r.clients_blocked.length > 0
@@ -150,7 +156,8 @@ export default function RosterPage() {
   const activeWaitlist = roster.data.waitlist.filter(
     (w) => w.status === "waiting" || w.status === "offered",
   );
-  const pending = Object.keys(marks).length;
+  const pending = toSave.length;
+  const missed = markable.filter((b) => effective(b) === "no_show").length;
 
   return (
     <>
@@ -175,53 +182,56 @@ export default function RosterPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader>
             <CardTitle>Asistencia</CardTitle>
-            {open ? (
-              <Button
-                size="sm"
-                disabled={!canMark || pending === 0 || save.isPending}
-                onClick={() => save.mutate()}
-              >
-                Guardar{pending ? ` (${pending})` : ""}
-              </Button>
-            ) : null}
           </CardHeader>
           <CardContent className="space-y-2">
             {open && !canMark ? (
               <p className="text-sm text-muted-foreground">
                 La asistencia se habilita una hora antes de la clase.
               </p>
+            ) : open && markable.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Todos cuentan como presentes. Toca «No asistió» solo para quien
+                faltó.
+              </p>
             ) : null}
             {markable.length === 0 ? (
               <EmptyState title="No hay reservas confirmadas." />
             ) : null}
             {markable.map((b) => {
+              // Before attendance opens nothing is marked yet, not even the default.
               const current =
-                marks[b.id] ??
-                (b.status === "confirmed" ? null : (b.status as Mark));
+                canMark || b.status !== "confirmed" ? effective(b) : null;
+              const phone = b.client_phone ? formatPhone(b.client_phone) : null;
               return (
                 <div
                   key={b.id}
-                  className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
+                  className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center"
                   data-testid="roster-row"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{b.client_name}</p>
-                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                      {b.client_phone ? (
-                        <>
-                          <Phone className="size-3" aria-hidden />{" "}
-                          {b.client_phone} ·{" "}
-                        </>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      {phone ? (
+                        <a
+                          href={phone.href}
+                          className="inline-flex items-center gap-1 whitespace-nowrap underline-offset-4 hover:text-foreground hover:underline"
+                          aria-label={`Llamar a ${b.client_name}: ${phone.label}`}
+                        >
+                          <Phone className="size-3" aria-hidden />
+                          {phone.label}
+                        </a>
                       ) : null}
-                      {b.source === "waitlist"
-                        ? "Desde lista de espera"
-                        : "Reserva directa"}
+                      {b.source === "waitlist" ? (
+                        <StatusBadge tone="info">
+                          Desde lista de espera
+                        </StatusBadge>
+                      ) : null}
                     </p>
                   </div>
                   <div
-                    className="flex gap-1"
+                    className="grid grid-cols-2 gap-1 sm:flex"
                     role="group"
                     aria-label={`Asistencia de ${b.client_name}`}
                   >
@@ -253,6 +263,27 @@ export default function RosterPage() {
                 </div>
               );
             })}
+            {open && markable.length > 0 ? (
+              // Stays in reach at the bottom of the screen, above the phone's bottom bar.
+              <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 -mx-1 pt-2 lg:bottom-4">
+                <Button
+                  className="w-full shadow-md"
+                  size="lg"
+                  disabled={!canMark || pending === 0 || save.isPending}
+                  onClick={() => save.mutate()}
+                >
+                  {save.isPending
+                    ? "Guardando…"
+                    : `Guardar asistencia${pending ? ` (${pending})` : ""}`}
+                </Button>
+                {canMark && pending > 0 ? (
+                  <p className="mt-1 text-center text-xs text-muted-foreground">
+                    {markable.length - missed} asistieron · {missed} no
+                    asistieron
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {others.length > 0 ? (
               <div className="pt-4">
                 <h3 className="mb-2 text-sm font-medium text-muted-foreground">

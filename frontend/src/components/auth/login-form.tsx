@@ -8,10 +8,16 @@ import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
 import { Field } from "@/components/auth/fields";
+import { StudioPicker } from "@/components/auth/studio-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
+import {
+  type KnownStudio,
+  rememberStudio,
+  useLastStudio,
+} from "@/lib/last-studio";
 import { loginSchema } from "@/lib/schemas";
 import type { AuthSession, Role } from "@/lib/types";
 
@@ -21,12 +27,23 @@ export function LoginForm({ slug }: { slug?: string }) {
   const { signIn } = useAuth();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  // undefined: the person has not picked yet, so offer the studio this browser used last time.
+  const [picked, setPicked] = useState<KnownStudio | null | undefined>();
+  const remembered = useLastStudio();
+  const studio = picked === undefined ? remembered : picked;
   const form = useForm<Values>({
     resolver: zodResolver(loginSchema),
     defaultValues: { studio_slug: slug ?? "", email: "", password: "" },
   });
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const pick = (next: KnownStudio | null) => {
+    setPicked(next);
+    form.setValue("studio_slug", slug ?? next?.slug ?? "", {
+      shouldValidate: form.formState.isSubmitted,
+    });
+  };
+
+  const submit = form.handleSubmit(async (values) => {
     setError(null);
     try {
       const session = await api<AuthSession>("/v1/auth/login", {
@@ -35,6 +52,7 @@ export function LoginForm({ slug }: { slug?: string }) {
         auth: false,
       });
       await signIn(session);
+      rememberStudio({ slug: session.studio.slug, name: session.studio.name });
       router.replace(
         homeFor(session.role as Role, session.must_change_password),
       );
@@ -43,6 +61,11 @@ export function LoginForm({ slug }: { slug?: string }) {
     }
   });
 
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    form.setValue("studio_slug", slug ?? studio?.slug ?? "");
+    return submit(event);
+  };
+
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       {error ? (
@@ -50,16 +73,14 @@ export function LoginForm({ slug }: { slug?: string }) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      {slug ? (
-        <input type="hidden" {...form.register("studio_slug")} />
-      ) : (
-        <Field
-          id="studio_slug"
-          label="Estudio"
-          placeholder="pulso-demo"
-          hint="El identificador que aparece en el enlace de tu estudio."
-          error={form.formState.errors.studio_slug}
-          registration={form.register("studio_slug")}
+      <input type="hidden" {...form.register("studio_slug")} />
+      {slug ? null : (
+        <StudioPicker
+          value={studio}
+          onChange={pick}
+          error={
+            form.formState.errors.studio_slug ? "Elige tu estudio." : undefined
+          }
         />
       )}
       <Field
@@ -85,6 +106,9 @@ export function LoginForm({ slug }: { slug?: string }) {
       >
         {form.formState.isSubmitting ? "Ingresando…" : "Ingresar"}
       </Button>
+      <p className="text-center text-sm text-muted-foreground">
+        ¿Olvidaste tu contraseña? Pídele al estudio que la restablezca.
+      </p>
       {slug ? (
         <p className="text-center text-sm text-muted-foreground">
           ¿Primera vez?{" "}

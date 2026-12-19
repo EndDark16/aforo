@@ -79,7 +79,7 @@ export default function Home() {
             Aforo maneja reservas, paquetes de clases, cupos limitados,
             asistencia e inasistencias para spinning, yoga, funcional y más.
           </p>
-          <div className="mt-10 max-w-3xl">
+          <div id="demo" className="mt-10 max-w-3xl scroll-mt-20">
             <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
               Prueba la demo: Pulso Studio
             </h2>

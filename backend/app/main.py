@@ -39,6 +39,7 @@ from app.modules.notifications.email import sender_from_settings
 from app.modules.notifications.service import make_handler
 from app.modules.reports.api import router as reports_router
 from app.modules.studios.api import router as studios_router
+from app.modules.studios.public_api import router as public_studios_router
 from app.modules.waitlist.api import router as waitlist_router
 
 log = get_logger("app")
@@ -170,6 +171,8 @@ def create_app(
         limit=settings.auth_rate_limit_per_minute, window=timedelta(minutes=1)
     )
     app.state.login_lockout = LoginLockout()
+    # Studio lookups are cheap reads; typing in the studio search sends a few in a row.
+    app.state.public_limiter = SlidingWindowLimiter(limit=120, window=timedelta(minutes=1))
     app.state.dispatcher = OutboxDispatcher(
         database, clock, make_handler(sender_from_settings(settings), clock), poll_seconds=settings.outbox_poll_seconds
     )
@@ -185,6 +188,7 @@ def create_app(
     for router in (
         identity_router,
         studios_router,
+        public_studios_router,
         catalog_router,
         credits_router,
         bookings_router,

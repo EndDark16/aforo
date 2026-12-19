@@ -15,8 +15,8 @@ v1.0.0 is published and running in production.
 | 1 | C2: E2E isolated in `e2e-smoke` | Done | #34 |
 | 2 | C1: calendar opens on today | Done | #36 |
 | 3 | C3: realistic six-month seed | Done | #37 |
-| 4 | C4, C5: StatusBadge, mobile card tables | In review | — |
-| 5 | I1–I6 | Pending | — |
+| 4 | C4, C5: StatusBadge, mobile card tables | Done | #38 |
+| 5 | I1–I6: sign-in, studio pages, sign-out, coach view, phone nav, attendance | In review | — |
 | 6 | I7–I12 | Pending | — |
 | 7 | I13–I17 | Pending | — |
 | 8 | P1–P7 | Pending | — |
@@ -58,7 +58,35 @@ Before screenshots (v1.0.0 in production, 2026-12-18): `docs/ux/screenshots/befo
   and tests. The overflow test walks every route of the three roles at 375 and 1366 px. It fails if
   the page or any inner area scrolls sideways, because a table inside an `overflow-x-auto` box is cut
   just the same. That check found the heat map and the expiring-credits table on the owner panel;
-  both now fit. Auth, privacy and error pages gained a `<main>` landmark and an `<h1>`.
+  both now fit. Auth, privacy and error pages gained a `<main>` landmark and an `<h1>`. Grids that
+  stack to one column on phones now say `grid-cols-1` (`minmax(0, 1fr)`): an implicit column grows
+  to the full width of truncated text, which pushed `/estudio` past 375 px with CI's data.
+- **I1.** The sign-in page finds the studio by name (`GET /v1/public/studios?q=`, active studios
+  only, never `e2e-smoke`, at most five, own rate limit of 120 per minute) and remembers the last
+  studio in `localStorage` (`useSyncExternalStore`, so the server render and hydration agree). The
+  page explains that clients enter through their studio's link and that a forgotten password is reset
+  by the studio. The owner resets it from the client's file: `POST /v1/members/{id}/reset-password`
+  gives a temporary password shown once, the old one and all sessions stop working, and the change is
+  audited. It is refused for owners, demo members and accounts that also belong to another studio
+  (resetting there would lock them out elsewhere); the button is hidden in the demo.
+- **I2.** `/e/{slug}` and its sign-up page read the studio's public name (`GET
+  /v1/public/studios/{slug}`). An unknown slug shows "No encontramos este estudio" with links home and
+  to the studio search, instead of a form that can only fail.
+- **I3.** Signing out of the demo lands on the home page with its demo buttons; a real account lands
+  on the sign-in page with its studio already chosen. The guard of the page being left no longer
+  races the sign-out to `/ingresar`, and the demo buttons reset with the navigation (Next keeps the
+  home page alive in the background).
+- **I4.** The coach's home has two tabs, "Hoy y mañana" and "Semana", so the week is no longer
+  repeated under today's list. Classes are in time order, the coach's own carry "Tu clase" with an
+  icon, finished or cancelled ones are dimmed and say so, and class and coach names wrap instead of
+  being cut.
+- **I5.** Every role gets a bottom bar on phones (four destinations). The menu shows who is signed
+  in (name, role and studio), only the pages missing from the bar, "Cambiar contraseña", "Política de
+  privacidad" and "Salir". On phones the header keeps only the menu and the logo.
+- **I6.** Attendance starts with everyone present; staff tap "No asistió" only for who missed. A
+  sticky "Guardar asistencia (n)" button stays above the bottom bar and sends only what changed.
+  Phones read "310 000 0016" and dial through `tel:+57…`. Only waitlist seats carry a tag. Before
+  attendance opens (one hour before class) nothing is marked and the controls are disabled.
 
 ## Releases
 | Version | Status | Content |

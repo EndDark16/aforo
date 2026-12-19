@@ -32,3 +32,52 @@ test("the phone calendar opens on today in the day strip", async ({
   await strip.getByRole("button", { pressed: false }).last().click();
   await expect(page.getByTestId("session-card")).toHaveCount(0);
 });
+
+// Audit I5: every role gets a bottom bar on phones; the menu holds the rest and the account.
+const PHONE_NAV = {
+  cliente: {
+    bar: ["Reservar", "Mis reservas", "Créditos", "Bandeja"],
+    menu: [],
+    role: "Cliente",
+  },
+  coach: {
+    bar: ["Clases", "Clientes", "Ventas", "Bandeja"],
+    menu: [],
+    role: "Coach",
+  },
+  dueña: {
+    bar: ["Panel", "Clases", "Clientes", "Ventas"],
+    menu: ["Horario", "Paquetes", "Equipo", "Ajustes", "Auditoría", "Bandeja"],
+    role: "Dueña",
+  },
+} as const;
+
+for (const [who, nav] of Object.entries(PHONE_NAV)) {
+  test(`${who}: bottom bar on the phone, and a menu that does not repeat it`, async ({
+    page,
+  }) => {
+    await enterDemo(page, who as keyof typeof PHONE_NAV);
+    const bar = page.getByRole("navigation", { name: "Accesos rápidos" });
+    await expect(bar.getByRole("link")).toHaveText([...nav.bar]);
+
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+    const menu = page.getByRole("dialog");
+    await expect(menu).toContainText(`${nav.role} · Pulso Studio (demo)`);
+    const more = menu.getByRole("navigation", { name: "Más" });
+    if (nav.menu.length > 0)
+      await expect(more.getByRole("link")).toHaveText([...nav.menu]);
+    else await expect(more).toHaveCount(0);
+    for (const label of nav.bar)
+      await expect(
+        menu.getByRole("link", { name: label, exact: true }),
+      ).toHaveCount(0);
+    await expect(
+      menu.getByRole("link", { name: "Cambiar contraseña" }),
+    ).toBeVisible();
+    await expect(
+      menu.getByRole("link", { name: "Política de privacidad" }),
+    ).toBeVisible();
+    await menu.getByRole("button", { name: "Salir" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+}

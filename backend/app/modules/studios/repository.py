@@ -107,3 +107,24 @@ async def member_with_user(uow: UnitOfWork, user_id: uuid.UUID, role: str) -> Ro
         "WHERE m.user_id = :uid AND m.role = :role",
         {"uid": user_id, "role": role},
     )
+
+
+def _like_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+async def search_public(uow: UnitOfWork, query: str, limit: int) -> list[Row[Any]]:
+    """Active studios whose name contains, or whose slug starts with, the query (no tenant needed)."""
+    return await uow.all(
+        "SELECT name, slug FROM app_search_studios(:q, :limit)", {"q": _like_escape(query.strip()), "limit": limit}
+    )
+
+
+async def public_by_slug(uow: UnitOfWork, slug: str) -> Row[Any] | None:
+    return await uow.first(
+        "SELECT name, lower(:slug) AS slug FROM app_find_studio_by_slug(:slug) WHERE active", {"slug": slug}
+    )
+
+
+async def user_studio_count(uow: UnitOfWork, user_id: uuid.UUID) -> int:
+    return int(await uow.scalar("SELECT app_user_studio_count(:uid)", {"uid": user_id}))

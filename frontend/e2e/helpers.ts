@@ -40,15 +40,22 @@ export async function signIn(
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
-export async function signOut(page: Page): Promise<void> {
+export async function signOut(
+  page: Page,
+  landing: RegExp = /\/ingresar$/,
+): Promise<void> {
   // The previous route's layout can stay mounted (hidden) for a moment after a client-side
-  // navigation, so only the visible button counts.
-  const button = page
+  // navigation, so only the visible button counts. On phones "Salir" lives in the side menu.
+  // A dialog that is still closing hides the rest of the page from the accessibility tree.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const visible = page
     .getByRole("button", { name: "Salir" })
     .filter({ visible: true });
-  await expect(button).toHaveCount(1);
-  await button.click();
-  await expect(page).toHaveURL(/\/ingresar$/);
+  if ((await visible.count()) === 0)
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+  await expect(visible).toHaveCount(1);
+  await visible.click();
+  await expect(page).toHaveURL(landing);
 }
 
 /**
@@ -64,14 +71,19 @@ export async function navTo(page: Page, label: string): Promise<void> {
       .filter({ visible: true })
       .first();
   const onScreen = link(page.getByRole("navigation"));
+  const menuButton = page
+    .getByRole("button", { name: "Abrir menú" })
+    .filter({ visible: true });
+  // count() does not wait: let the shell render before deciding where the link lives.
+  // On a phone the bottom bar shows its links and the menu holds only the rest.
+  await expect(
+    page.getByRole("navigation").filter({ visible: true }).first(),
+  ).toBeVisible();
   if ((await onScreen.count()) > 0) {
     await onScreen.click();
     return;
   }
-  await page
-    .getByRole("button", { name: "Abrir menú" })
-    .filter({ visible: true })
-    .click();
+  await menuButton.click();
   const menu = page.getByRole("dialog");
   await expect(menu).toBeVisible();
   await link(menu).click();

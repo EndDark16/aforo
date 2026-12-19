@@ -4,12 +4,14 @@ import {
   BarChart3,
   CalendarDays,
   CreditCard,
+  KeyRound,
   LayoutGrid,
   LogOut,
   Mail,
   Menu,
   Package,
   ScrollText,
+  ShieldCheck,
   Settings,
   ShoppingBag,
   Ticket,
@@ -26,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -40,6 +43,29 @@ interface NavItem {
   icon: LucideIcon;
   roles: Role[];
 }
+
+/**
+ * On phones these four live in the bottom bar (audit I5); the menu then holds only the rest and
+ * the account, so nothing appears twice.
+ */
+const BOTTOM: Record<Role, string[]> = {
+  client: ["/reservar", "/mis-reservas", "/creditos", "/bandeja"],
+  coach: ["/estudio", "/estudio/clientes", "/estudio/ventas", "/bandeja"],
+  owner: ["/estudio/panel", "/estudio", "/estudio/clientes", "/estudio/ventas"],
+};
+
+const ROLE_LABEL: Record<Role, string> = {
+  client: "Cliente",
+  coach: "Coach",
+  owner: "Dueña",
+};
+
+const INBOX: NavItem = {
+  href: "/bandeja",
+  label: "Bandeja",
+  icon: Mail,
+  roles: ["owner", "coach"],
+};
 
 const NAV: NavItem[] = [
   {
@@ -179,6 +205,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const items = NAV.filter(
     (item) => role !== null && item.roles.includes(role),
   );
+  const bottomHrefs = role ? BOTTOM[role] : [];
+  const bottom = bottomHrefs
+    .map((href) => [...items, INBOX].find((item) => item.href === href))
+    .filter((item): item is NavItem => item !== undefined);
+  const rest = [...items, ...(role === "client" ? [] : [INBOX])].filter(
+    (item) => !bottomHrefs.includes(item.href),
+  );
+  const close = () => setOpen(false);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -202,22 +236,55 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-72">
-              <SheetHeader>
-                <SheetTitle>{session?.studio.name}</SheetTitle>
+              <SheetHeader className="border-b">
+                <SheetTitle>{session?.user.full_name}</SheetTitle>
+                <SheetDescription>
+                  {role ? ROLE_LABEL[role] : ""} · {session?.studio.name}
+                </SheetDescription>
               </SheetHeader>
-              <nav className="flex flex-col gap-1 px-4" aria-label="Principal">
-                <NavLinks items={items} onNavigate={() => setOpen(false)} />
-              </nav>
+              {rest.length > 0 ? (
+                <nav className="flex flex-col gap-1 px-4" aria-label="Más">
+                  <NavLinks items={rest} onNavigate={close} />
+                </nav>
+              ) : null}
+              <div
+                className={cn(
+                  "flex flex-col gap-1 px-4",
+                  rest.length > 0 && "border-t pt-3",
+                )}
+              >
+                <Link
+                  href="/cambiar-clave"
+                  onClick={close}
+                  className={SIDE_LINK}
+                >
+                  <KeyRound className="size-4" aria-hidden />
+                  Cambiar contraseña
+                </Link>
+                <Link href="/privacidad" onClick={close} className={SIDE_LINK}>
+                  <ShieldCheck className="size-4" aria-hidden />
+                  Política de privacidad
+                </Link>
+                <button
+                  type="button"
+                  className={cn(SIDE_LINK, "text-left")}
+                  onClick={() => {
+                    close();
+                    void signOut();
+                  }}
+                >
+                  <LogOut className="size-4" aria-hidden />
+                  Salir
+                </button>
+              </div>
             </SheetContent>
           </Sheet>
           <Brand href={items[0]?.href ?? "/"} />
           <span className="hidden truncate text-sm text-muted-foreground sm:inline">
             {session?.studio.name}
           </span>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="hidden text-sm md:inline">
-              {session?.user.full_name}
-            </span>
+          <div className="ml-auto hidden items-center gap-2 lg:flex">
+            <span className="text-sm">{session?.user.full_name}</span>
             {role !== "client" ? (
               <Button variant="ghost" size="icon" asChild>
                 <Link
@@ -243,16 +310,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <NavLinks items={items} />
         </nav>
-        <main className="min-w-0 flex-1 pb-20 lg:pb-0">{children}</main>
+        <main className="min-w-0 flex-1 pb-24 lg:pb-0">{children}</main>
       </div>
-      {role === "client" ? (
+      {bottom.length > 0 ? (
         <nav
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
           aria-label="Accesos rápidos"
         >
-          <NavLinks items={items} variant="bottom" />
+          <NavLinks items={bottom} variant="bottom" />
         </nav>
       ) : null}
     </div>
   );
 }
+
+const SIDE_LINK =
+  "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";

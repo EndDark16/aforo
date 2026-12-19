@@ -83,7 +83,7 @@ test("the coach opens today's class roster", async ({ page }, info) => {
   const state = await loadState();
   await enter(page, state, "coach", info);
   await page
-    .getByTestId("session-card")
+    .getByTestId("upcoming-class")
     .filter({ hasText: state.className })
     .first()
     .click();

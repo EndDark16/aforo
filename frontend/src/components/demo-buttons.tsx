@@ -2,7 +2,7 @@
 
 import { Dumbbell, LineChart, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,12 @@ export function DemoButtons() {
         auth: false,
       });
       await signIn(session);
-      router.push(homeFor(role));
+      // Clearing "Entrando…" in the same transition as the navigation keeps it on screen until
+      // the next page shows, and leaves this page (which Next keeps alive) ready for a return.
+      startTransition(() => {
+        router.push(homeFor(role));
+        setPending(null);
+      });
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "La demo no está disponible.",

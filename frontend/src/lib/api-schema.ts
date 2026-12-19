@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/members/{user_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a client or coach a temporary password (owner only) */
+        post: operations["reset_member_password_v1_members__user_id__reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio": {
         parameters: {
             query?: never;
@@ -208,6 +225,40 @@ export interface paths {
         head?: never;
         /** Update studio name, timezone or policies */
         patch: operations["patch_studio_v1_studio_patch"];
+        trace?: never;
+    };
+    "/v1/public/studios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find studios by name, for the sign-in page */
+        get: operations["search_studios_v1_public_studios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/studios/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Name of an active studio, for its public page */
+        get: operations["get_public_studio_v1_public_studios__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/class-types": {
@@ -1523,6 +1574,14 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** PasswordResetOut */
+        PasswordResetOut: {
+            /**
+             * Temporary Password
+             * @description Shown only once; the person must change it on sign-in
+             */
+            temporary_password: string;
+        };
         /** PoliciesPatch */
         PoliciesPatch: {
             /** Cancel Cutoff Hours */
@@ -1543,6 +1602,16 @@ export interface components {
             block_enabled?: boolean | null;
             /** Session Close After Minutes */
             session_close_after_minutes?: number | null;
+        };
+        /**
+         * PublicStudioOut
+         * @description What anyone may know about a studio: the name shown on its page and its link.
+         */
+        PublicStudioOut: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
         };
         /** PurchaseIn */
         PurchaseIn: {
@@ -2973,6 +3042,118 @@ export interface operations {
             };
         };
     };
+    reset_member_password_v1_members__user_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetOut"];
+                };
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 403,
+                     *       "detail": "This session is full",
+                     *       "code": "FORBIDDEN"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 404,
+                     *       "detail": "This session is full",
+                     *       "code": "NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 409,
+                     *       "detail": "This session is full",
+                     *       "code": "CONFLICT"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_studio_v1_studio_get: {
         parameters: {
             query?: never;
@@ -3022,6 +3203,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_studios_v1_public_studios_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicStudioOut"][];
+                };
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 429,
+                     *       "detail": "This session is full",
+                     *       "code": "RATE_LIMITED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_public_studio_v1_public_studios__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicStudioOut"];
+                };
+            };
+            /** @description Problem details. Possible codes: UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 401,
+                     *       "detail": "This session is full",
+                     *       "code": "UNAUTHENTICATED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 404,
+                     *       "detail": "This session is full",
+                     *       "code": "NOT_FOUND"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 422,
+                     *       "detail": "This session is full",
+                     *       "code": "VALIDATION_ERROR"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Problem details. Possible codes: RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://aforo.app/problems/session-full",
+                     *       "title": "Session is full",
+                     *       "status": 429,
+                     *       "detail": "This session is full",
+                     *       "code": "RATE_LIMITED"
+                     *     }
+                     */
+                    "application/problem+json": unknown;
                 };
             };
         };

@@ -98,3 +98,18 @@ export const WEEKDAYS = [
   "Sábado",
   "Domingo",
 ];
+
+/**
+ * A Colombian mobile number grouped the way people read it aloud, "310 000 0016", and the
+ * `tel:` link that dials it (audit I6). Anything else is shown as typed.
+ */
+export function formatPhone(phone: string): { label: string; href: string } {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("57")) digits = digits.slice(2);
+  if (digits.length === 10)
+    return {
+      label: `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`,
+      href: `tel:+57${digits}`,
+    };
+  return { label: phone.trim(), href: `tel:${phone.replace(/[^\d+]/g, "")}` };
+}

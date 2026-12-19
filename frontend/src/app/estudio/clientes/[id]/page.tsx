@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 
 import { StatusBadge } from "@/components/status-badge";
 import { ErrorState, LoadingRows, PageHeader } from "@/components/states";
+import { ResetPasswordDialog } from "@/components/staff/reset-password-dialog";
 import { SellDialog } from "@/components/staff/sell-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ function BookingList({ items, empty }: { items: MyBooking[]; empty: string }) {
 
 export default function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { timezone } = useAuth();
+  const { timezone, role, me } = useAuth();
   const detail = useQuery({
     queryKey: qk.client(id),
     queryFn: () => api<ClientDetail>(`/v1/clients/${id}`),
@@ -64,14 +65,23 @@ export default function ClientDetailPage() {
         title={client.full_name}
         description={`${client.email}${client.phone ? ` · ${client.phone}` : ""} · cliente desde ${formatShortDay(client.created_at, timezone)}`}
         actions={
-          <SellDialog
-            client={client}
-            trigger={
-              <Button>
-                <ShoppingBag className="size-4" aria-hidden /> Vender paquete
-              </Button>
-            }
-          />
+          <div className="flex flex-wrap gap-2">
+            {/* Demo passwords are public, so there is nothing to reset there. */}
+            {role === "owner" && !me?.is_demo && !client.is_demo ? (
+              <ResetPasswordDialog
+                userId={client.user_id}
+                name={client.full_name}
+              />
+            ) : null}
+            <SellDialog
+              client={client}
+              trigger={
+                <Button>
+                  <ShoppingBag className="size-4" aria-hidden /> Vender paquete
+                </Button>
+              }
+            />
+          </div>
         }
       />
       {blocked && client.blocked_until ? (
