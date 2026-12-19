@@ -69,7 +69,8 @@ export async function navTo(page: Page, label: string): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const link = (scope: Locator) =>
     scope
-      .getByRole("link", { name: label, exact: true })
+      // The inbox link may also say how many messages are unread.
+      .getByRole("link", { name: new RegExp(`^${label}(\\W*\\d+ sin leer)?$`) })
       .filter({ visible: true })
       .first();
   const onScreen = link(page.getByRole("navigation"));
