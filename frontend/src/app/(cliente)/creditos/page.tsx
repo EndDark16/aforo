@@ -48,7 +48,7 @@ export default function CreditsPage() {
         title="Mis créditos"
         description="Se usa primero el paquete que vence antes."
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="sm:col-span-1">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">

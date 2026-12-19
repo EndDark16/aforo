@@ -97,7 +97,7 @@ export default function Home() {
             <h2 id="challenges-title" className="mb-6 text-xl font-semibold">
               Los cinco retos técnicos
             </h2>
-            <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+            <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
               {CHALLENGES.map(({ icon: Icon, title, text, anchor }) => (
                 <li key={title} className="space-y-2">
                   <Icon className="size-6 text-primary" aria-hidden />

@@ -88,7 +88,7 @@ function ClassTypeDialog() {
         </DialogHeader>
         <form
           id="type-form"
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate();
@@ -196,7 +196,7 @@ function TemplateDialog({
         </DialogHeader>
         <form
           id="template-form"
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (form.class_type_id) create.mutate();
@@ -437,7 +437,7 @@ function Catalog() {
             {templates.data.length === 0 ? (
               <EmptyState title="Aún no hay horarios." />
             ) : (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {WEEKDAYS.map((day, wd) => {
                   const rows = templates.data
                     .filter((t) => t.weekday === wd)

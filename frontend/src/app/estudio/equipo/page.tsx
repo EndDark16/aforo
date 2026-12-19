@@ -197,7 +197,7 @@ function Team() {
       {coaches.data.items.length === 0 ? (
         <EmptyState title="Aún no tienes coaches." />
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {coaches.data.items.map((c) => (
           <Card key={c.user_id}>
             <CardContent className="flex items-center gap-3">

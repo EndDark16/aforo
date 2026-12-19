@@ -82,7 +82,7 @@ function PackageDialog({ initial }: { initial?: Package }) {
         </DialogHeader>
         <form
           id="package-form"
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (price !== null) save.mutate();
@@ -185,7 +185,7 @@ function Packages() {
       {packages.data.length === 0 ? (
         <EmptyState title="Crea tu primer paquete." />
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {packages.data.map((p) => (
           <Card key={p.id} className={p.active ? undefined : "opacity-60"}>
             <CardContent className="space-y-2">

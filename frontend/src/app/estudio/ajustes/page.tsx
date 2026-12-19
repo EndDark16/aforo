@@ -155,7 +155,7 @@ function SettingsForm({ studio }: { studio: Studio }) {
             <CardTitle>Estudio</CardTitle>
             <CardDescription>Zona horaria: {studio.timezone}</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="studio-name">Nombre</Label>
               <Input
@@ -194,7 +194,7 @@ function SettingsForm({ studio }: { studio: Studio }) {
               Aplican a todas las clases del estudio.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-5 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {FIELDS.map((f) => (
               <div key={f.key} className="space-y-1.5">
                 <Label htmlFor={f.key}>{f.label}</Label>

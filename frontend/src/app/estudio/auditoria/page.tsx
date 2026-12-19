@@ -93,11 +93,14 @@ function Audit() {
               },
               {
                 header: "Cambio",
-                className:
-                  "hidden max-w-md truncate text-xs text-muted-foreground lg:table-cell",
+                className: "hidden text-xs text-muted-foreground lg:table-cell",
                 card: "hidden",
                 cell: (e) => (
-                  <span title={summarize(e.after)}>
+                  // A table cell ignores max-width; the block inside it does not.
+                  <span
+                    className="block max-w-sm truncate"
+                    title={summarize(e.after)}
+                  >
                     {e.before ? `${summarize(e.before)} → ` : ""}
                     {summarize(e.after)}
                   </span>

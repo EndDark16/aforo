@@ -49,7 +49,7 @@ export function UpcomingClasses() {
     s.coach_id !== null && s.coach_id === session?.user.id;
 
   return (
-    <div className="mb-8 grid gap-4 md:grid-cols-2">
+    <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
       {days.map(({ key, label }) => {
         const sessions = (query.data ?? [])
           .filter((s) => localDateKey(s.starts_at, timezone) === key)

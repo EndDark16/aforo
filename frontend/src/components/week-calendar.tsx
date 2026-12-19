@@ -337,7 +337,7 @@ function DayClasses({
     new Date(s.ends_at).getTime() < now || s.status === "cancelled";
   if (!today) {
     return (
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {sessions.map((s) => card(s, isOver(s)))}
       </ul>
     );
@@ -346,7 +346,7 @@ function DayClasses({
   return (
     <div className="space-y-2">
       {ahead.length > 0 ? (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {ahead.map((s) => card(s, false))}
         </ul>
       ) : (
@@ -367,7 +367,7 @@ function DayClasses({
               : `Ver clases anteriores (${earlier.length})`}
           </button>
           {showEarlier ? (
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {earlier.map((s) => card(s, true))}
             </ul>
           ) : null}
