@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.1.0](https://github.com/EndDark16/aforo/compare/v1.0.0...v1.1.0) (2026-12-19)
+
+
+### Bug Fixes
+
+* **demo:** seed six months of believable studio activity (C3) ([#37](https://github.com/EndDark16/aforo/issues/37)) ([810c5be](https://github.com/EndDark16/aforo/commit/810c5be90609ae4a7b33a41dad0d83c94aa10791))
+* **e2e:** run production checks in a throwaway e2e-smoke studio, never in the demo (C2) ([#34](https://github.com/EndDark16/aforo/issues/34)) ([50daef0](https://github.com/EndDark16/aforo/commit/50daef0d33ff560cf3baf642e3090bc0ed594db8))
+* **web:** dashboard, schedule, readable audit, settings and packages (I13-I17) ([#41](https://github.com/EndDark16/aforo/issues/41)) ([d693cbe](https://github.com/EndDark16/aforo/commit/d693cbe1456ca25ba61020d8fd9db2e59fa7efc9))
+* **web:** front-desk sale, client file, cancellation deadlines, offers and inbox (I7-I12) ([#40](https://github.com/EndDark16/aforo/issues/40)) ([e1c238f](https://github.com/EndDark16/aforo/commit/e1c238f0524d17f95bd05f34f7a98c38541847de))
+* **web:** open the client calendar on today (C1) ([#36](https://github.com/EndDark16/aforo/issues/36)) ([9e7e5f7](https://github.com/EndDark16/aforo/commit/9e7e5f74a82293877245f4aca0cf99a78574dc76))
+* **web:** semantic status colors and card lists on phones (C4, C5) ([#38](https://github.com/EndDark16/aforo/issues/38)) ([cd72e41](https://github.com/EndDark16/aforo/commit/cd72e41e8d999a7cefc5ce96a47de0f060f73b81))
+* **web:** sign-in, studio pages, coach view, phone navigation and attendance (I1-I6) ([#39](https://github.com/EndDark16/aforo/issues/39)) ([009fd7b](https://github.com/EndDark16/aforo/commit/009fd7b2d24d1b59c45583a730b994d89ed0802c))
+* **web:** titles, free spots, one date format, home page, empty states and focus (P1-P7) ([#42](https://github.com/EndDark16/aforo/issues/42)) ([fdcc804](https://github.com/EndDark16/aforo/commit/fdcc8049481731df4b5d0c21e5ddfdb47d630617))
+
+
+### Documentation
+
+* README with the v1.1.0 screens, tests and UX audit ([#44](https://github.com/EndDark16/aforo/issues/44)) ([6565c06](https://github.com/EndDark16/aforo/commit/6565c067661bc32e140d7a23dbd96a3486438522))
+
 ## [1.0.0](https://github.com/EndDark16/aforo/compare/v0.3.0...v1.0.0) (2026-12-18)
 
 
