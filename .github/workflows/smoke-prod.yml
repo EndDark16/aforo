@@ -28,7 +28,7 @@ jobs:
       - name: Skip until production exists
         if: env.API_BASE_URL == ''
         run: echo "API_BASE_URL is not set yet; nothing to check."
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: env.API_BASE_URL != ''
         with:
           fetch-depth: 0
