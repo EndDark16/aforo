@@ -58,7 +58,7 @@ jobs:
         run: |
           curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS -o /dev/null "$WEB_BASE_URL/"
           curl --fail --retry 5 --retry-delay 20 --max-time 90 -sS "$WEB_BASE_URL/api/health" | jq -e '.status == "ok"'
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         if: env.API_BASE_URL != '' && env.WEB_BASE_URL != ''
         with:
           node-version: 22
