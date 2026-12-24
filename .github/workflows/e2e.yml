@@ -59,7 +59,7 @@ jobs:
         run: npm run e2e
       - name: Ledger is still consistent after the browser tests
         run: docker compose exec -T api python -m scripts.admin verify-ledger
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
