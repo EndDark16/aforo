@@ -21,7 +21,7 @@ jobs:
       # Every browser in the run shares one IP, so the per-IP auth budget is raised for this job only.
       AUTH_RATE_LIMIT_PER_MINUTE: "1000"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Start the stack
         run: docker compose up -d --build --wait db mailpit api
       - name: Seed the demo studio
